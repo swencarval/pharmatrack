@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Orders | PharmaTrack</title>
+<style>
+:root{--green:#1f8a5b;--green-dark:#166b46;--green-100:#e3f4ec;--bg:#f6faf8;--ink:#17302a;--muted:#5b7068;--line:#dbe8e2;--r:16px}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"Nunito Sans","Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6;min-height:100vh;display:flex;flex-direction:column}
+h1,h2,h3{font-family:"Fraunces",Georgia,serif;line-height:1.2;margin:0 0 .5rem}
+h1{font-size:clamp(1.8rem,4vw,2.4rem)}h2{font-size:1.25rem}h3{font-size:1.05rem}
+h1:focus{outline:none}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:3px solid #0b6b45;outline-offset:2px}
+.container{max-width:1160px;margin:0 auto;padding:0 1.25rem}
+.muted{color:var(--muted);margin:0}
+.hidden,[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+svg.i{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* Header */
+.header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+.nav{display:flex;align-items:center;gap:1rem;min-height:68px}
+.logo{display:flex;align-items:center;gap:.5rem;font-weight:800;font-size:1.25rem;color:var(--green-dark)}
+.links{display:flex;align-items:center;gap:1.4rem;margin-left:auto;font-weight:600}
+.links>a:hover{color:var(--green)}
+.icon-btn{background:none;border:0;color:var(--ink);cursor:pointer;padding:.5rem;border-radius:10px;position:relative;display:grid;place-items:center}
+.icon-btn:hover{background:var(--green-100)}
+.burger{display:none;margin-left:auto}
+.badge{position:absolute;top:0;right:0;min-width:18px;height:18px;border-radius:9px;background:var(--green);color:#fff;font-size:.72rem;font-weight:700;display:grid;place-items:center;padding:0 4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;padding:.5rem 1.1rem;border-radius:999px;font:inherit;font-weight:700;cursor:pointer;border:2px solid var(--green);background:#fff;color:var(--green-dark);transition:background .15s,color .15s}
+.btn:hover{background:var(--green-100)}
+.btn[disabled]{opacity:.55;cursor:not-allowed}
+.btn-solid{background:var(--green);color:#fff}.btn-solid:hover{background:var(--green-dark);border-color:var(--green-dark)}
+.btn-ghost{border-color:transparent}
+.auth{display:flex;gap:.5rem}
+
+/* Account dropdown */
+.account{position:relative}
+.account-btn{padding:.4rem .9rem}
+.account-btn .caret{transition:transform .2s}
+.account-btn[aria-expanded="true"] .caret{transform:rotate(180deg)}
+.account-list{position:absolute;right:0;top:calc(100% + .4rem);min-width:230px;list-style:none;margin:0;padding:.4rem;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 28px rgba(23,48,42,.18);z-index:30;
+  opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .18s,transform .18s,visibility 0s .18s}
+.account-list.open{opacity:1;visibility:visible;transform:none;transition:opacity .18s,transform .18s}
+.account-list [role=menuitem]{display:flex;align-items:center;gap:.65rem;width:100%;text-align:left;padding:.6rem .8rem;border:0;background:none;font:inherit;font-weight:600;color:var(--ink);border-radius:10px;cursor:pointer}
+.account-list [role=menuitem]:hover,.account-list [role=menuitem]:focus{background:var(--green-100);outline:0}
+.account-list [role=menuitem]:focus-visible{outline:3px solid #0b6b45;outline-offset:-3px}
+.account-list [aria-current="page"]{background:var(--green-100);color:var(--green-dark)}
+.account-list .sep{border-top:1px solid var(--line);margin:.3rem 0 0;padding-top:.3rem}
+
+/* Page */
+main{flex:1;padding:2rem 0 3rem}
+.proto{background:#fff6dd;border:1px solid #f0dc9b;color:#6b5200;border-radius:12px;padding:.55rem .9rem;font-size:.88rem;margin-bottom:1.25rem}
+.head-row{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:.75rem;margin-bottom:1.25rem}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:1.25rem;box-shadow:0 4px 16px rgba(23,48,42,.06)}
+.grid{display:grid;gap:1rem}
+.grid-2{grid-template-columns:repeat(2,1fr)}
+.note{color:var(--muted);font-size:.9rem;margin:1rem 0 0}
+.check{display:inline-flex;align-items:center;gap:.4rem;font-size:.9rem;color:var(--muted);cursor:pointer}
+
+/* Status badges */
+.status{display:inline-block;font-size:.78rem;font-weight:800;border-radius:999px;padding:.15rem .7rem;border:1px solid transparent;white-space:nowrap}
+.st-0{background:#eef1f4;color:#44515c;border-color:#d5dce2}
+.st-1{background:#e6f0fb;color:#1b4f8a;border-color:#c2d9f2}
+.st-2{background:#fff3d6;color:#7a5600;border-color:#f0dc9b}
+.st-3{background:#efe8fb;color:#4d2d8a;border-color:#d8c9f2}
+.st-4{background:var(--green-100);color:var(--green-dark);border-color:#b8e0cc}
+
+/* Order cards */
+.order{display:grid;grid-template-columns:1fr auto;gap:.75rem 1rem;align-items:center}
+.order h3{margin:0}
+.order .meta{display:flex;flex-wrap:wrap;gap:.2rem 1.1rem;color:var(--muted);font-size:.92rem;margin-top:.25rem}
+.order .total{font-weight:800;font-size:1.2rem;color:var(--ink)}
+.order .side{display:flex;flex-direction:column;align-items:flex-end;gap:.5rem}
+.empty{text-align:center;padding:2.5rem 1rem;border:2px dashed var(--line);border-radius:var(--r);background:#fff}
+.empty .big{width:56px;height:56px;border-radius:50%;background:var(--green-100);color:var(--green);display:grid;place-items:center;margin:0 auto .8rem;font-size:1.6rem}
+
+/* Order details */
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.summary dt{font-size:.8rem;font-weight:700;color:var(--muted)}
+.summary dd{margin:0;font-weight:700}
+.tracker{list-style:none;margin:1rem 0 0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);position:relative}
+.tracker li{position:relative;text-align:center;padding:0 .2rem;font-size:.85rem;color:var(--muted)}
+.tracker li::before{content:"";position:absolute;top:17px;left:-50%;width:100%;height:4px;background:var(--line);z-index:0}
+.tracker li:first-child::before{display:none}
+.tracker li.done::before,.tracker li.current::before{background:var(--green)}
+.dot{position:relative;z-index:1;width:36px;height:36px;border-radius:50%;margin:0 auto .4rem;display:grid;place-items:center;background:#fff;border:3px solid var(--line);font-weight:800;font-size:.85rem;color:var(--muted)}
+.tracker .done .dot{background:var(--green);border-color:var(--green);color:#fff}
+.tracker .current .dot{border-color:var(--green);color:var(--green-dark);box-shadow:0 0 0 5px var(--green-100)}
+.tracker .done,.tracker .current{color:var(--ink);font-weight:700}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:460px}
+th,td{padding:.65rem .5rem;text-align:left;border-bottom:1px solid var(--line)}
+th{font-size:.8rem;color:var(--muted)}
+td.num,th.num{text-align:right;white-space:nowrap}
+tfoot td{font-weight:800;border-bottom:0;font-size:1.05rem}
+
+/* Order details extras */
+.detail-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1rem;margin-top:1rem}
+.kv{display:grid;gap:.1rem;margin:0}
+.kv .r{display:flex;justify-content:space-between;gap:1rem;padding:.5rem 0;border-bottom:1px solid var(--line)}
+.kv .r:last-child{border-bottom:0}
+.kv dt{font-size:.88rem;font-weight:700;color:var(--muted)}
+.kv dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}
+.pay-ok{background:var(--green-100);color:var(--green-dark);border-color:#b8e0cc}
+.pay-wait{background:#fff3d6;color:#7a5600;border-color:#f0dc9b}
+.pay-bad{background:#fdeceb;color:#8c1d18;border-color:#f3c3c0}
+.st-x{background:#fdeceb;color:#8c1d18;border-color:#f3c3c0}
+.cancelled-note{margin:1rem 0 0;padding:.8rem 1rem;border-radius:12px;background:#fdeceb;border:1px solid #f3c3c0;color:#8c1d18;font-weight:600}
+.actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1rem}
+.btn-danger{border-color:#b3261e;color:#b3261e}.btn-danger:hover{background:#fdeceb}
+tfoot td.sub{font-weight:600;font-size:.95rem;border-bottom:1px solid var(--line);color:var(--muted)}
+tfoot td.grand{border-top:2px solid var(--ink)}
+@media print{.header,footer,.proto,.actions,#back-orders,.toast{display:none!important}body{background:#fff}.card{box-shadow:none}}
+
+/* Account */
+.profile{display:grid;grid-template-columns:300px 1fr;gap:1rem;align-items:start}
+.who{text-align:center}
+.avatar{width:84px;height:84px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-size:2.2rem;font-weight:800;margin:0 auto .8rem}
+.info{display:grid;grid-template-columns:repeat(2,1fr);gap:1rem}
+.info .card{padding:1rem}
+.info dt{font-size:.8rem;font-weight:700;color:var(--muted)}
+.info dd{margin:.15rem 0 0;font-weight:700;overflow-wrap:anywhere}
+.info .wide{grid-column:1/-1}
+
+/* Support */
+.topics{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin:1rem 0 1.5rem}
+.topics .card{padding:1rem}
+details{background:#fff;border:1px solid var(--line);border-radius:12px;padding:.2rem 1rem;margin-bottom:.6rem}
+summary{cursor:pointer;font-weight:700;padding:.6rem 0}
+details p{margin:0 0 .8rem;color:var(--muted)}
+.form{display:grid;gap:.9rem;max-width:620px}
+.form label{display:block;font-size:.85rem;font-weight:700;margin-bottom:.2rem}
+.form input,.form textarea{width:100%;font:inherit;padding:.6rem .8rem;border:2px solid var(--line);border-radius:10px;color:var(--ink);background:#fff}
+.form input:focus,.form textarea:focus{border-color:var(--green);outline:0}
+.error{color:#b3261e;font-weight:600;margin:0}
+.ok{background:var(--green-100);border:1px solid #b8e0cc;color:var(--green-dark);border-radius:12px;padding:.7rem .9rem;margin:0}
+
+footer{background:#12362a;color:#d6e8df;padding:1.2rem 0;font-size:.88rem}
+footer p{margin:.2rem 0}
+.toast{position:fixed;left:50%;bottom:1.25rem;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:.7rem 1.2rem;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:980px){.topics{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:820px){
+  .burger{display:grid}
+  .links{display:none;position:absolute;top:68px;left:0;right:0;flex-direction:column;align-items:stretch;gap:.2rem;background:#fff;padding:1rem 1.25rem;border-bottom:1px solid var(--line);box-shadow:0 12px 24px rgba(0,0,0,.08)}
+  .links.open{display:flex}
+  .links>a{padding:.6rem 0}
+  .auth .btn{flex:1}
+  .account{width:100%}.account-btn{width:100%}
+  .account-list{position:static;box-shadow:none;margin-top:.4rem;display:none;opacity:1;transform:none;visibility:visible}
+  .account-list.open{display:block}
+  .profile{grid-template-columns:1fr}
+  .summary{grid-template-columns:1fr 1fr}
+  .grid-2,.info,.detail-grid{grid-template-columns:1fr}
+  .order{grid-template-columns:1fr}.order .side{flex-direction:row;align-items:center;justify-content:space-between}
+  /* tracker becomes vertical */
+  .tracker{grid-template-columns:1fr;gap:.2rem}
+  .tracker li{display:flex;align-items:center;gap:.7rem;text-align:left;padding:.3rem 0}
+  .tracker li::before{top:auto;bottom:50%;left:17px;width:4px;height:100%}
+  .dot{margin:0}
+  .topics{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1 1 0 0 0 1 .8h8.8a1 1 0 0 0 1-.8L20 7H6"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.2C1.3 8.6 3.2 5 6.7 5c2 0 3.4 1.1 5.3 3 1.9-1.9 3.3-3 5.3-3 3.5 0 5.4 3.6 4.2 6.8C19.5 16.4 12 21 12 21z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9"/></symbol>
+    <symbol id="i-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  </defs>
+</svg>
+
+<header class="header">
+  <div class="container nav">
+    <a href="home.html" class="logo" aria-label="PharmaTrack home">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1f8a5b"/><path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="#fff"/></svg>
+      <span>PharmaTrack</span>
+    </a>
+    <button class="icon-btn burger" id="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="main-nav">
+      <svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-menu" id="menu-icon"/></svg>
+    </button>
+    <nav id="main-nav" class="links" aria-label="Main">
+      <a href="home.html">Home</a>
+      <a href="home.html#medicines">Medicines</a>
+      <a href="home.html#medicines">Search</a>
+
+      <!-- Before login -->
+      <div class="auth" id="guest-auth">
+        <button type="button" class="btn btn-ghost" id="login-btn">Login</button>
+        <button type="button" class="btn btn-solid" id="register-btn">Register</button>
+      </div>
+
+      <!-- After login: order is My Account, My Orders, My Wishlist, Customer Support, Logout -->
+      <div class="account hidden" id="account-menu">
+        <button type="button" class="btn account-btn" id="account-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="account-list">
+          Hi, <span id="account-name"></span>
+          <svg class="i caret" width="16" height="16" aria-hidden="true"><use href="#i-caret"/></svg>
+        </button>
+        <ul class="account-list" id="account-list" role="menu" aria-label="Account">
+          <li role="none"><a role="menuitem" href="#/account" data-route="account"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg>My Account</a></li>
+          <li role="none"><a role="menuitem" href="#/orders" data-route="orders"><svg class="i" aria-hidden="true"><use href="#i-box"/></svg>My Orders</a></li>
+          <li role="none"><a role="menuitem" href="wishlist.html"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg>My Wishlist</a></li>
+          <li role="none"><a role="menuitem" href="#/support" data-route="support"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg>Customer Support</a></li>
+          <li role="none" class="sep"><button type="button" role="menuitem" id="logout-btn"><svg class="i" aria-hidden="true"><use href="#i-logout"/></svg>Logout</button></li>
+        </ul>
+      </div>
+    </nav>
+    <a class="icon-btn" href="wishlist.html" id="wish-link" aria-label="Wishlist">
+      <svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-heart"/></svg>
+    </a>
+    <a class="icon-btn" id="cart-btn" href="home.html?cart=open" aria-label="Cart, 0 items">
+      <svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-cart"/></svg>
+      <span class="badge" id="cart-count" aria-hidden="true">0</span>
+    </a>
+  </div>
+</header>
+
+<main>
+  <div class="container">
+    <p class="proto" id="proto">Frontend prototype: the names, orders and addresses on this page are sample data. They are not real orders and are not loaded from a database. Login here is only a simulation.</p>
+
+    <!-- Login required -->
+    <section class="view" id="view-gate" hidden aria-labelledby="gate-h">
+      <div class="empty">
+        <div class="big" aria-hidden="true"><svg class="i" width="26" height="26"><use href="#i-user"/></svg></div>
+        <h1 id="gate-h" tabindex="-1">Please log in</h1>
+        <p class="muted">You need to log in to see this page.</p>
+        <p style="margin:1rem 0 0"><button type="button" class="btn btn-solid" id="gate-login">Log in (demo)</button></p>
+      </div>
+    </section>
+
+    <!-- My Orders list -->
+    <section class="view" id="view-orders" hidden aria-labelledby="orders-h">
+      <div class="head-row">
+        <div><h1 id="orders-h" tabindex="-1">My Orders</h1><p class="muted">Your order history (sample orders).</p></div>
+        <label class="check"><input type="checkbox" id="empty-toggle"> Preview empty state</label>
+      </div>
+      <div class="grid" id="orders-list"></div>
+      <div class="empty hidden" id="orders-empty">
+        <div class="big" aria-hidden="true"><svg class="i" width="26" height="26"><use href="#i-box"/></svg></div>
+        <h2>No orders yet</h2>
+        <p class="muted">When you place an order, it will appear here.</p>
+        <p style="margin:1rem 0 0"><a class="btn btn-solid" href="home.html#medicines">Continue shopping</a></p>
+      </div>
+    </section>
+
+    <!-- Order details -->
+    <section class="view" id="view-order" hidden aria-labelledby="order-h">
+      <p style="margin:0 0 1rem"><button type="button" class="btn" id="back-orders">&larr; Back to Orders</button></p>
+      <div id="order-body"></div>
+    </section>
+
+    <!-- My Account -->
+    <section class="view" id="view-account" hidden aria-labelledby="account-h">
+      <h1 id="account-h" tabindex="-1">My Account</h1>
+      <p class="muted" style="margin-bottom:1.25rem">Your profile details (demonstration content). Your password is never shown.</p>
+      <div class="profile">
+        <div class="card who">
+          <div class="avatar" id="avatar" aria-hidden="true"></div>
+          <h2 id="who-name"></h2>
+          <p class="muted" id="who-email"></p>
+          <p style="margin:1rem 0 0"><button type="button" class="btn" id="edit-btn">Edit Profile</button></p>
+          <p class="note">Visual demo only: nothing is saved.</p>
+        </div>
+        <dl class="info" style="margin:0">
+          <div class="card"><dt>Full name</dt><dd id="a-name"></dd></div>
+          <div class="card"><dt>Email</dt><dd id="a-email"></dd></div>
+          <div class="card"><dt>Phone number</dt><dd id="a-phone"></dd></div>
+          <div class="card"><dt>Orders (sample)</dt><dd id="a-orders"></dd></div>
+          <div class="card wide"><dt>Delivery address</dt><dd id="a-address"></dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- My Wishlist -->
+    <section class="view" id="view-wishlist" hidden aria-labelledby="wish-h">
+      <h1 id="wish-h" tabindex="-1">My Wishlist</h1>
+      <p class="muted" style="margin-bottom:1.25rem">Medicines you save will be listed here.</p>
+      <div class="empty">
+        <div class="big" aria-hidden="true"><svg class="i" width="26" height="26"><use href="#i-heart"/></svg></div>
+        <h2>Your wishlist page is coming soon</h2>
+        <p class="muted">This is a placeholder. You can still save medicines with the heart on the home page.</p>
+        <p style="margin:1rem 0 0"><a class="btn btn-solid" href="home.html#medicines">Continue shopping</a></p>
+      </div>
+    </section>
+
+    <!-- Customer Support -->
+    <section class="view" id="view-support" hidden aria-labelledby="support-h">
+      <h1 id="support-h" tabindex="-1">Customer Support</h1>
+      <p class="muted">Welcome! Find quick answers below or send us a message.</p>
+      <div class="topics">
+        <div class="card"><h3>Finding medicines</h3><p class="muted">Search by medicine name on the home page.</p></div>
+        <div class="card"><h3>Orders</h3><p class="muted">See your order status under My Orders.</p></div>
+        <div class="card"><h3>Account access</h3><p class="muted">Log in with your phone number and password.</p></div>
+        <div class="card"><h3>Pharmacy availability</h3><p class="muted">Store listings do not confirm stock. Call the store to check.</p></div>
+      </div>
+
+      <h2>Frequently asked questions</h2>
+      <details><summary>How do I search for a medicine?</summary><p>Type the medicine name into the search bar on the home page. Results are sample data in this prototype.</p></details>
+      <details><summary>Can I place a real order right now?</summary><p>Not yet. Ordering is still being built, so the orders you see here are sample orders for demonstration.</p></details>
+      <details><summary>Does a pharmacy listing mean the medicine is in stock?</summary><p>No. A listing only shows that a store exists. Please contact the store to confirm availability and price.</p></details>
+      <details><summary>I forgot my password. What should I do?</summary><p>Password recovery is not available in this prototype. It will be added with the full account system.</p></details>
+
+      <h2 style="margin-top:1.5rem">Contact us</h2>
+      <p class="muted" style="margin-bottom:1rem">Email: [placeholder] &middot; Phone: [placeholder]</p>
+      <form class="form card" id="support-form" novalidate>
+        <div><label for="s-name">Name</label><input id="s-name" type="text" maxlength="60" autocomplete="name"></div>
+        <div><label for="s-email">Email</label><input id="s-email" type="email" maxlength="120" autocomplete="email"></div>
+        <div><label for="s-subject">Subject</label><input id="s-subject" type="text" maxlength="100"></div>
+        <div><label for="s-message">Message</label><textarea id="s-message" rows="5" maxlength="1000"></textarea></div>
+        <p class="error hidden" id="s-error" role="alert"></p>
+        <p class="ok hidden" id="s-ok" role="status"></p>
+        <div><button type="submit" class="btn btn-solid">Send message</button></div>
+        <p class="note" style="margin:0">Demo form: your message is not sent or saved anywhere.</p>
+      </form>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="container">
+    <p>Medicine availability and prices must be verified before purchase. Always consult a qualified healthcare professional or pharmacist.</p>
+    <p>&copy; <span id="year"></span> PharmaTrack. All rights reserved.</p>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- Sample data, kept separate from the page logic.
+     Field names mirror the planned tables (orders, order_items) so a PHP/JSON feed can replace it later.
+     In the real site the server must load orders using the logged-in session's user_id and
+     confirm the order belongs to that user before returning details. -->
+<script>
+window.PT_SAMPLE = {
+  customer: {
+    name: "Rahul Sharma", email: "rahul.sample@example.com", phone: "98765 43210",
+    address: "Flat 12, Sample Apartments, Vasai West, Maharashtra (sample address)"
+  },
+  statuses: ["Order Placed", "Confirmed", "Preparing", "Out for Delivery", "Delivered"],
+  orders: [
+    { order_id: "PT1005", order_date: "2026-10-25", total_amount: 130, order_status: "Order Placed",
+      payment_method: "Cash on Delivery", payment_status: "Pay on delivery", payment_ref: "", delivery_fee: 0, discount: 0, expected_delivery: "2026-10-27", pharmacy: "PharmaTrack Partner Store, Vasai West (sample)",
+      delivery_address: "Flat 12, Sample Apartments, Vasai West, Maharashtra (sample address)",
+      items: [
+        { order_item_id: 9001, medicine_id: 1, name: "Paracetamol 500 mg", quantity: 2, price: 25 },
+        { order_item_id: 9002, medicine_id: 4, name: "ORS Sachet", quantity: 4, price: 20 }
+      ] },
+    { order_id: "PT1004", order_date: "2026-10-25", total_amount: 160, order_status: "Confirmed",
+      payment_method: "UPI", payment_status: "Paid", payment_ref: "TXN8841203SAMPLE", delivery_fee: 0, discount: 0, expected_delivery: "2026-10-27", pharmacy: "PharmaTrack Partner Store, Vasai West (sample)",
+      delivery_address: "Flat 12, Sample Apartments, Vasai West, Maharashtra (sample address)",
+      items: [
+        { order_item_id: 8001, medicine_id: 2, name: "Cetirizine 10 mg", quantity: 1, price: 40 },
+        { order_item_id: 8002, medicine_id: 3, name: "Vitamin C Tablets", quantity: 1, price: 120 }
+      ] },
+    { order_id: "PT1003", order_date: "2026-10-24", total_amount: 335, order_status: "Preparing",
+      payment_method: "Debit / Credit Card (\u2022\u2022\u2022\u2022 4242)", payment_status: "Paid", payment_ref: "TXN8839977SAMPLE", delivery_fee: 0, discount: 0, expected_delivery: "2026-10-26", pharmacy: "PharmaTrack Partner Store, Nalasopara (sample)",
+      delivery_address: "Flat 12, Sample Apartments, Vasai West, Maharashtra (sample address)",
+      items: [
+        { order_item_id: 7001, medicine_id: 7, name: "Multivitamin Tablets", quantity: 1, price: 180 },
+        { order_item_id: 7002, medicine_id: 8, name: "Antiseptic Solution", quantity: 1, price: 85 },
+        { order_item_id: 7003, medicine_id: 5, name: "Ibuprofen 400 mg", quantity: 2, price: 35 }
+      ] },
+    { order_id: "PT1002", order_date: "2026-10-24", total_amount: 180, order_status: "Out for Delivery",
+      payment_method: "Cash on Delivery", payment_status: "Pay on delivery", payment_ref: "", delivery_fee: 0, discount: 0, expected_delivery: "2026-10-25", pharmacy: "PharmaTrack Partner Store, Vasai West (sample)",
+      delivery_address: "Flat 12, Sample Apartments, Vasai West, Maharashtra (sample address)",
+      items: [
+        { order_item_id: 6001, medicine_id: 6, name: "Antacid Chewable Tablets", quantity: 2, price: 60 },
+        { order_item_id: 6002, medicine_id: 4, name: "ORS Sachet", quantity: 3, price: 20 }
+      ] },
+    { order_id: "PT1001", order_date: "2026-10-20", total_amount: 355, order_status: "Delivered",
+      payment_method: "UPI", payment_status: "Paid", payment_ref: "TXN8810456SAMPLE", delivery_fee: 0, discount: 0, expected_delivery: "2026-10-22", pharmacy: "PharmaTrack Partner Store, Vasai West (sample)",
+      delivery_address: "Flat 12, Sample Apartments, Vasai West, Maharashtra (sample address)",
+      items: [
+        { order_item_id: 5001, medicine_id: 1, name: "Paracetamol 500 mg", quantity: 3, price: 25 },
+        { order_item_id: 5002, medicine_id: 3, name: "Vitamin C Tablets", quantity: 2, price: 120 },
+        { order_item_id: 5003, medicine_id: 2, name: "Cetirizine 10 mg", quantity: 1, price: 40 }
+      ] }
+  ]
+};
+</script>
+
+<script>
+(function () {
+  "use strict";
+  var DATA = window.PT_SAMPLE, STEPS = DATA.statuses;
+  var CART_KEY = "pharmatrack_cart_v1", MEDICINE_IDS = [1, 2, 3, 4, 5, 6, 7, 8];
+
+  /* ---------- Simulated login state ----------
+     No real authentication. It reads the demo session made on the homepage if there is one,
+     otherwise "Log in (demo)" signs in as the sample customer above. */
+  var ACC_KEY = "pt_demo_accounts", SESSION_KEY = "pt_demo_session", SAMPLE_KEY = "pt_demo_sample";
+  function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } }
+  function drop(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+  var memoryOnly = false;   // used if the browser blocks storage
+  function getUser() {
+    var p = read(SESSION_KEY), all = read(ACC_KEY);
+    if (p && all && all[p]) return { name: all[p].name, email: all[p].email, phone: all[p].phone, address: all[p].address, sample: false };
+    if (memoryOnly || read(SAMPLE_KEY) === true) return { name: DATA.customer.name, email: DATA.customer.email, phone: DATA.customer.phone, address: DATA.customer.address, sample: true };
+    return null;
+  }
+  function renderCartBadge() {
+    try {
+      var data = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
+      if (!Array.isArray(data)) throw new Error("Cart data is not a list.");
+      var count = data.reduce(function (sum, line) {
+        var id = Number(line && line.id), qty = Math.floor(Number(line && line.qty));
+        return sum + (MEDICINE_IDS.indexOf(id) !== -1 && qty > 0 ? qty : 0);
+      }, 0);
+      $("cart-count").textContent = count;
+      $("cart-btn").setAttribute("aria-label", "Cart, " + count + (count === 1 ? " item" : " items"));
+    } catch (e) {
+      $("cart-count").textContent = "0";
+    }
+  }
+
+  /* ---------- Helpers ---------- */
+  var $ = function (id) { return document.getElementById(id); };
+  function h(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  var money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  function fmtDate(s) {
+    var d = new Date(s + "T00:00:00");
+    return isNaN(d) ? s : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  }
+  function units(o) { return o.items.reduce(function (n, i) { return n + i.quantity; }, 0); }
+  function badge(status) {
+    if (status === "Cancelled") return h("span", "status st-x", status);
+    return h("span", "status st-" + Math.max(0, STEPS.indexOf(status)), status);
+  }
+  var toastTimer = null;
+  function toast(m) {
+    var t = $("toast");
+    t.textContent = m; t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2600);
+  }
+
+  /* ---------- Orders list ---------- */
+  function renderOrders() {
+    var list = $("orders-list"), empty = $("orders-empty");
+    var orders = $("empty-toggle").checked ? [] : DATA.orders;
+    list.textContent = "";
+    empty.classList.toggle("hidden", orders.length > 0);
+    orders.forEach(function (o) {
+      var card = h("article", "card order");
+      var left = h("div");
+      left.appendChild(h("h3", null, "Order " + o.order_id));
+      var meta = h("div", "meta");
+      meta.appendChild(h("span", null, fmtDate(o.order_date)));
+      meta.appendChild(h("span", null, units(o) + (units(o) === 1 ? " item" : " items")));
+      left.appendChild(meta);
+      var side = h("div", "side");
+      side.appendChild(h("span", "total", money.format(o.total_amount)));
+      side.appendChild(badge(o.order_status));
+      var view = h("a", "btn btn-solid", "View Details");
+      view.href = "#/orders/" + o.order_id;
+      view.setAttribute("aria-label", "View details of order " + o.order_id);
+      var right = h("div", "side");
+      right.appendChild(side.children[0]);
+      right.appendChild(side.children[0]);
+      card.appendChild(left);
+      card.appendChild(right);
+      var act = h("div"); act.style.gridColumn = "1 / -1";
+      act.appendChild(view);
+      card.appendChild(act);
+      list.appendChild(card);
+    });
+  }
+
+  /* ---------- Order details ---------- */
+  function renderOrder(id) {
+    var body = $("order-body");
+    body.textContent = "";
+    var o = DATA.orders.filter(function (x) { return x.order_id === id; })[0];
+    if (!o) {
+      var nf = h("div", "empty");
+      nf.appendChild(h("h1", null, "Order not found"));
+      nf.lastChild.setAttribute("tabindex", "-1"); nf.lastChild.id = "order-h";
+      nf.appendChild(h("p", "muted", "We could not find an order with that ID."));
+      body.appendChild(nf);
+      return;
+    }
+    var top = h("div", "head-row");
+    var t = h("div");
+    var title = h("h1", null, "Order " + o.order_id);
+    title.id = "order-h"; title.setAttribute("tabindex", "-1");
+    t.appendChild(title);
+    t.appendChild(h("p", "muted", "Placed on " + fmtDate(o.order_date)));
+    top.appendChild(t);
+    top.appendChild(badge(o.order_status));
+    body.appendChild(top);
+
+    var cancelled = o.order_status === "Cancelled";
+    var delivered = o.order_status === "Delivered";
+
+    /* progress tracker */
+    var cur = STEPS.indexOf(o.order_status);
+    var prog = h("section", "card");
+    prog.setAttribute("aria-label", "Order progress");
+    prog.appendChild(h("h2", null, "Order progress"));
+    if (cancelled) {
+      prog.appendChild(h("p", "cancelled-note", "This order was cancelled. " + (o.payment_status === "Refund initiated" ? "Your refund has been initiated and usually reaches you in 5–7 working days." : "You were not charged for it.")));
+    } else {
+      var ol = h("ol", "tracker");
+      STEPS.forEach(function (s, i) {
+        var li = h("li", i < cur ? "done" : i === cur ? "current" : "");
+        var dot = h("span", "dot", i < cur ? "✓" : String(i + 1));
+        dot.setAttribute("aria-hidden", "true");
+        li.appendChild(dot);
+        li.appendChild(h("span", null, s));
+        li.appendChild(h("span", "sr", i < cur ? " (completed)" : i === cur ? " (current step)" : " (upcoming)"));
+        ol.appendChild(li);
+      });
+      prog.appendChild(ol);
+    }
+    body.appendChild(prog);
+
+    /* items + price breakdown */
+    var sub = o.items.reduce(function (n, it) { return n + it.quantity * it.price; }, 0);
+    var fee = o.delivery_fee || 0, disc = o.discount || 0;
+    var grand = sub + fee - disc;
+    var items = h("section", "card"); items.style.marginTop = "1rem";
+    items.appendChild(h("h2", null, "Medicines ordered (" + units(o) + (units(o) === 1 ? " item)" : " items)")));
+    var wrap = h("div", "table-wrap"), tbl = h("table");
+    var head = h("tr");
+    [["Medicine", ""], ["Qty", "num"], ["Price each", "num"], ["Subtotal", "num"]].forEach(function (c) {
+      var th = h("th", c[1], c[0]); th.scope = "col"; head.appendChild(th);
+    });
+    var thead = h("thead"); thead.appendChild(head); tbl.appendChild(thead);
+    var tb = h("tbody");
+    o.items.forEach(function (it) {
+      var tr = h("tr");
+      tr.appendChild(h("td", null, it.name));
+      tr.appendChild(h("td", "num", String(it.quantity)));
+      tr.appendChild(h("td", "num", money.format(it.price)));
+      tr.appendChild(h("td", "num", money.format(it.quantity * it.price)));
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    var tf = h("tfoot");
+    function frow(label, value, cls) {
+      var tr = h("tr"), a = h("td", cls || "sub", label); a.colSpan = 3;
+      tr.appendChild(a); tr.appendChild(h("td", "num " + (cls || "sub"), value)); tf.appendChild(tr);
+    }
+    frow("Items total", money.format(sub));
+    frow("Delivery fee", fee ? money.format(fee) : "Free");
+    if (disc) frow("Discount", "− " + money.format(disc));
+    frow(o.payment_status === "Paid" ? "Total paid" : "Total amount", money.format(grand), "grand");
+    tbl.appendChild(tf);
+    wrap.appendChild(tbl); items.appendChild(wrap);
+    body.appendChild(items);
+
+    /* payment + delivery side by side */
+    var grid = h("div", "detail-grid");
+
+    var pay = h("section", "card"); pay.setAttribute("aria-label", "Payment details");
+    pay.appendChild(h("h2", null, "Payment"));
+    var payCls = o.payment_status === "Paid" ? "pay-ok" : o.payment_status === "Refund initiated" || o.payment_status === "Cancelled" ? "pay-bad" : "pay-wait";
+    var pdl = h("dl", "kv");
+    function kv(dl, k, v, node) {
+      var r = h("div", "r"); r.appendChild(h("dt", null, k));
+      var dd = h("dd"); if (node) dd.appendChild(node); else dd.textContent = v;
+      r.appendChild(dd); dl.appendChild(r);
+    }
+    kv(pdl, "Method", o.payment_method);
+    kv(pdl, "Status", null, h("span", "status " + payCls, o.payment_status));
+    if (o.payment_ref) kv(pdl, "Transaction ID", o.payment_ref);
+    kv(pdl, o.payment_status === "Paid" ? "Amount paid" : "Amount to pay", money.format(grand));
+    pay.appendChild(pdl);
+    grid.appendChild(pay);
+
+    var del = h("section", "card"); del.setAttribute("aria-label", "Delivery details");
+    del.appendChild(h("h2", null, "Delivery"));
+    var ddl = h("dl", "kv");
+    var u = getUser();
+    kv(ddl, "Address", o.delivery_address);
+    if (u && u.phone) kv(ddl, "Contact number", u.phone);
+    kv(ddl, cancelled ? "Delivery" : delivered ? "Delivered on" : "Expected by", cancelled ? "Cancelled" : fmtDate(o.expected_delivery));
+    if (o.pharmacy) kv(ddl, "Fulfilled by", o.pharmacy);
+    del.appendChild(ddl);
+    grid.appendChild(del);
+    body.appendChild(grid);
+
+    /* order info */
+    var info = h("section", "card"); info.style.marginTop = "1rem";
+    info.appendChild(h("h2", null, "Order information"));
+    var dl = h("dl", "summary"); dl.style.margin = "0";
+    [["Order ID", o.order_id], ["Order date", fmtDate(o.order_date)], ["Status", o.order_status]].forEach(function (p) {
+      var d = h("div"); d.appendChild(h("dt", null, p[0])); d.appendChild(h("dd", null, p[1])); dl.appendChild(d);
+    });
+    info.appendChild(dl);
+
+    /* actions */
+    var act = h("div", "actions");
+    var inv = h("button", "btn", "Print invoice"); inv.type = "button";
+    inv.addEventListener("click", function () { window.print(); });
+    act.appendChild(inv);
+    var re = h("button", "btn", "Reorder"); re.type = "button";
+    re.addEventListener("click", function () { toast("Reorder will work once the cart is built. Items: " + o.items.map(function (i) { return i.name + " ×" + i.quantity; }).join(", ")); });
+    act.appendChild(re);
+    if (o.order_status === "Order Placed" || o.order_status === "Confirmed") {
+      var cx = h("button", "btn btn-danger", "Cancel order"); cx.type = "button";
+      cx.addEventListener("click", function () {
+        if (!window.confirm("Cancel order " + o.order_id + "?")) return;
+        cancelOrder(o);
+        renderOrder(o.order_id);
+        var hd = $("order-h"); if (hd) hd.focus({ preventScroll: true });
+        toast("Order " + o.order_id + " cancelled.");
+      });
+      act.appendChild(cx);
+    }
+    var help = h("a", "btn", "Need help?"); help.href = "#/support";
+    act.appendChild(help);
+    info.appendChild(act);
+    body.appendChild(info);
+    body.appendChild(h("p", "note", "Sample order for demonstration. It is not from a database."));
+  }
+
+  /* ---------- Cancel (demo): remembered in this browser only ---------- */
+  var CANCEL_KEY = "pt_demo_cancelled";
+  function applyCancel(o) {
+    o.order_status = "Cancelled";
+    if (o.payment_status === "Paid") o.payment_status = "Refund initiated";
+    else o.payment_status = "Cancelled";
+  }
+  function cancelOrder(o) {
+    applyCancel(o);
+    var list = read(CANCEL_KEY) || [];
+    if (list.indexOf(o.order_id) === -1) list.push(o.order_id);
+    write(CANCEL_KEY, list);
+  }
+  (read(CANCEL_KEY) || []).forEach(function (id) {
+    var o = DATA.orders.filter(function (x) { return x.order_id === id; })[0];
+    if (o) applyCancel(o);
+  });
+
+  /* ---------- Account ---------- */
+  function renderAccount(u) {
+    $("avatar").textContent = u.name.charAt(0).toUpperCase();
+    $("who-name").textContent = u.name;
+    $("who-email").textContent = u.email;
+    $("a-name").textContent = u.name;
+    $("a-email").textContent = u.email;
+    $("a-phone").textContent = u.phone;
+    $("a-address").textContent = u.address;
+    $("a-orders").textContent = DATA.orders.length + " sample orders";
+  }
+
+  /* ---------- Router: #/orders, #/orders/PT1001, #/account, #/wishlist, #/support ---------- */
+  var VIEWS = ["gate", "orders", "order", "account", "wishlist", "support"];
+  var TITLES = { gate: "Log in", orders: "My Orders", order: "Order details", account: "My Account", wishlist: "My Wishlist", support: "Customer Support" };
+  function parseHash() {
+    var parts = location.hash.replace(/^#\/?/, "").split("/");
+    return { name: parts[0] || "orders", id: decodeURIComponent(parts[1] || "") };
+  }
+  function show(name) {
+    VIEWS.forEach(function (v) { $("view-" + v).hidden = v !== name; });
+    document.title = TITLES[name] + " | PharmaTrack";
+    var hd = $("view-" + name).querySelector("h1");
+    if (hd) hd.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+    document.querySelectorAll("#account-list [data-route]").forEach(function (a) {
+      var active = a.getAttribute("data-route") === (name === "order" ? "orders" : name);
+      if (active) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+  }
+  function route() {
+    var r = parseHash(), u = getUser();
+    if (r.name === "orders" && r.id) r.name = "order";   /* #/orders/PT1004 -> details page */
+    if (["orders", "order", "account", "wishlist", "support"].indexOf(r.name) === -1) r.name = "orders";
+    if (r.name !== "support" && !u) { show("gate"); return; }   // protected pages need the (simulated) login
+    if (r.name === "orders") renderOrders();
+    if (r.name === "order") renderOrder(r.id);
+    if (r.name === "account") renderAccount(u);
+    if (r.name === "support" && u) {
+      if (!$("s-name").value) $("s-name").value = u.name;
+      if (!$("s-email").value) $("s-email").value = u.email;
+    }
+    show(r.name);
+  }
+
+  /* ---------- Navigation state (generated from the login state, not hard-coded) ---------- */
+  function renderNav() {
+    var u = getUser();
+    $("guest-auth").classList.toggle("hidden", !!u);
+    $("account-menu").classList.toggle("hidden", !u);
+    if (u) $("account-name").textContent = u.name.split(" ")[0];
+    else closeMenu(false);
+  }
+  function login(msg) {
+    if (!getUser()) {
+      write(SAMPLE_KEY, true);
+      if (read(SAMPLE_KEY) !== true) memoryOnly = true;
+    }
+    renderNav(); route();
+    toast(msg || "Signed in as the sample customer (simulation).");
+  }
+  function logout() {
+    drop(SESSION_KEY); drop(SAMPLE_KEY); memoryOnly = false;
+    renderNav(); route();
+    toast("You have been logged out.");
+  }
+
+  /* ---------- Account dropdown ---------- */
+  var btn = $("account-btn"), list = $("account-list"), wrap = $("account-menu");
+  function items() { return Array.prototype.slice.call(list.querySelectorAll('[role="menuitem"]')); }
+  function openMenu(focusFirst) {
+    list.classList.add("open"); btn.setAttribute("aria-expanded", "true");
+    if (focusFirst) items()[0].focus();
+  }
+  function closeMenu(returnFocus) {
+    list.classList.remove("open"); btn.setAttribute("aria-expanded", "false");
+    if (returnFocus) btn.focus();
+  }
+  btn.addEventListener("click", function () { list.classList.contains("open") ? closeMenu(false) : openMenu(false); });
+  btn.addEventListener("keydown", function (e) { if (e.key === "ArrowDown") { e.preventDefault(); openMenu(true); } });
+  list.addEventListener("keydown", function (e) {
+    var all = items(), i = all.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") { e.preventDefault(); all[(i + 1) % all.length].focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); all[(i - 1 + all.length) % all.length].focus(); }
+    else if (e.key === "Home") { e.preventDefault(); all[0].focus(); }
+    else if (e.key === "End") { e.preventDefault(); all[all.length - 1].focus(); }
+    else if (e.key === "Escape") { e.preventDefault(); closeMenu(true); }
+    else if (e.key === "Tab") closeMenu(false);
+  });
+  list.addEventListener("click", function (e) { if (e.target.closest('[role="menuitem"]')) { closeMenu(false); setMobileMenu(false); } });
+  document.addEventListener("click", function (e) { if (!wrap.contains(e.target)) closeMenu(false); });
+
+  /* ---------- Mobile menu ---------- */
+  var nav = $("main-nav"), toggle = $("menu-toggle"), icon = $("menu-icon");
+  function setMobileMenu(open) {
+    nav.classList.toggle("open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    icon.setAttribute("href", open ? "#i-close" : "#i-menu");
+  }
+  toggle.addEventListener("click", function () { setMobileMenu(!nav.classList.contains("open")); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") setMobileMenu(false); });
+
+  /* ---------- Other controls ---------- */
+  $("login-btn").addEventListener("click", function () { login(); });
+  $("register-btn").addEventListener("click", function () { login("Registered as the sample customer (simulation)."); });
+  $("gate-login").addEventListener("click", function () { login(); });
+  $("logout-btn").addEventListener("click", function () { closeMenu(false); setMobileMenu(false); logout(); });
+  $("edit-btn").addEventListener("click", function () { toast("Edit Profile is a visual demo. Nothing is saved."); });
+  $("back-orders").addEventListener("click", function () { location.hash = "#/orders"; });
+  $("empty-toggle").addEventListener("change", renderOrders);
+  $("wish-link").addEventListener("click", function (e) {
+    if (!getUser()) { e.preventDefault(); login("Please log in to use your wishlist. Signed in as the sample customer (simulation)."); }
+  });
+  window.addEventListener("hashchange", route);
+  window.addEventListener("storage", function (e) {
+    if (e.key === CART_KEY) renderCartBadge();
+    renderNav(); route();
+  });
+
+  /* ---------- Support form (front-end validation only) ---------- */
+  $("support-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("s-name").value.trim(), email = $("s-email").value.trim(),
+        subject = $("s-subject").value.trim(), message = $("s-message").value.trim();
+    var err = $("s-error"), ok = $("s-ok"), problem = "";
+    if (name.length < 2) problem = "Please enter your name.";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) problem = "Please enter a valid email address.";
+    else if (subject.length < 3) problem = "Please enter a subject (at least 3 characters).";
+    else if (message.length < 10) problem = "Please write a message of at least 10 characters.";
+    ok.classList.add("hidden");
+    err.textContent = problem; err.classList.toggle("hidden", !problem);
+    if (problem) return;
+    ok.textContent = "Thanks, " + name + ". This is a demo form, so your message was not sent or saved.";
+    ok.classList.remove("hidden");
+    $("s-subject").value = ""; $("s-message").value = "";
+  });
+
+  /* ---------- Init ---------- */
+  $("year").textContent = new Date().getFullYear();
+  renderCartBadge();
+  renderNav();
+  route();
+})();
+</script>
+</body>
+</html>
