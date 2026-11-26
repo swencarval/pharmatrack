@@ -1,0 +1,1665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PharmaTrack | Your Health, Our Priority</title>
+<meta name="description" content="PharmaTrack: search medicines and order conveniently. Demo version.">
+<style>
+:root{--green:#1f8a5b;--green-dark:#166b46;--green-100:#e3f4ec;--bg:#f6faf8;--ink:#17302a;--muted:#5b7068;--line:#dbe8e2;--r:16px}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;font-family:"Nunito Sans","Segoe UI",system-ui,sans-serif;color:var(--ink);background:#fff;line-height:1.6}
+h1,h2,h3{font-family:"Fraunces",Georgia,serif;line-height:1.2;margin:0 0 .5rem}
+h1{font-size:clamp(2.2rem,5vw,3.6rem)}h2{font-size:clamp(1.6rem,3vw,2.2rem)}h3{font-size:1.1rem}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:3px solid #0b6b45;outline-offset:2px}
+.container{max-width:1160px;margin:0 auto;padding:0 1.25rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.muted{color:var(--muted);margin:0}
+.hidden{display:none!important}
+
+/* Header */
+.header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.95);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+.nav{display:flex;align-items:center;gap:1rem;min-height:68px}
+.logo{display:flex;align-items:center;gap:.5rem;font-weight:800;font-size:1.25rem;color:var(--green-dark)}
+.links{display:flex;align-items:center;gap:1.4rem;margin-left:auto;font-weight:600}
+.links>a:hover{color:var(--green)}
+.link-icon{display:inline-flex;align-items:center;gap:.3rem}
+.auth{display:flex;gap:.5rem}
+.icon-btn{background:none;border:0;color:var(--ink);cursor:pointer;padding:.5rem;border-radius:10px;position:relative;display:grid;place-items:center}
+.icon-btn:hover{background:var(--green-100)}
+.burger{display:none;margin-left:auto}
+.badge{position:absolute;top:0;right:0;min-width:18px;height:18px;border-radius:9px;background:var(--green);color:#fff;font-size:.72rem;font-weight:700;display:grid;place-items:center;padding:0 4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;padding:.55rem 1.1rem;border-radius:999px;font:inherit;font-weight:700;cursor:pointer;border:2px solid var(--green);transition:background .15s,color .15s}
+.btn-solid{background:var(--green);color:#fff}.btn-solid:hover{background:var(--green-dark);border-color:var(--green-dark)}
+.btn-outline,.btn-ghost{background:#fff;color:var(--green-dark)}.btn-outline:hover,.btn-ghost:hover{background:var(--green-100)}
+.btn-ghost{border-color:transparent}
+.btn-lg{padding:.8rem 1.6rem}
+
+/* Hero */
+.hero{background:linear-gradient(180deg,var(--bg),#fff);padding:3.5rem 0 4rem}
+.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:2rem;align-items:center}
+.lead{font-size:1.15rem;color:var(--muted);max-width:34rem;margin:0 0 1.5rem}
+.search{display:flex;align-items:center;gap:.5rem;background:#fff;border:2px solid var(--line);border-radius:999px;padding:.35rem .4rem .35rem 1rem;box-shadow:0 8px 24px rgba(31,138,91,.1);max-width:34rem;color:var(--muted)}
+.search:focus-within{border-color:var(--green)}
+.search input{flex:1;min-width:0;border:0;outline:0;font:inherit;color:var(--ink);padding:.5rem 0;background:transparent}
+.error{color:#b3261e;margin:.5rem 0 0;font-weight:600}
+.suggest{list-style:none;margin:.6rem 0 0;padding:0;display:flex;flex-wrap:wrap;gap:.4rem}
+.suggest button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:.25rem .8rem;font:inherit;font-size:.9rem;cursor:pointer}
+.suggest button:hover{background:var(--green-100)}
+.cta{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:1.6rem}
+.hero-art{width:100%;height:auto;max-width:440px;justify-self:center}
+
+/* Sections */
+.section{padding:4rem 0}.alt{background:var(--bg)}
+.note{color:var(--muted);margin:0 0 1.75rem;font-size:.95rem}
+.grid{display:grid;gap:1.25rem}
+.grid-4{grid-template-columns:repeat(4,1fr)}.grid-3{grid-template-columns:repeat(3,1fr)}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:1.25rem;box-shadow:0 4px 16px rgba(23,48,42,.06)}
+.med{display:flex;flex-direction:column;gap:.35rem}
+.med-img{height:120px;border-radius:12px;background:var(--green-100);color:var(--green);display:grid;place-items:center;margin-bottom:.5rem}
+.price{font-weight:800;font-size:1.2rem;margin:.2rem 0}.price small{font-weight:500;color:var(--muted);font-size:.75rem}
+.tag{align-self:flex-start;font-size:.75rem;background:#fff6dd;color:#6b5200;border:1px solid #f0dc9b;border-radius:999px;padding:.1rem .6rem}
+.med-actions{display:grid;gap:.5rem;margin-top:auto;padding-top:.8rem}
+.empty{text-align:center;padding:2.5rem 1rem;border:2px dashed var(--line);border-radius:var(--r);background:var(--bg)}
+.feat-icon{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--green-100);color:var(--green);margin-bottom:.7rem}
+.steps{list-style:none;padding:0;margin:1.5rem 0 0}
+.step-num{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--green);color:#fff;font-weight:800;margin-bottom:.7rem}
+.about{max-width:760px}.about p{color:var(--muted);font-size:1.1rem}
+
+/* Store finder */
+.loc{font-weight:800;color:var(--green-dark);margin:-.2rem 0 .3rem}
+.finder-search{display:flex;flex-wrap:wrap;gap:.5rem;max-width:780px}
+.finder-search input{flex:1 1 240px;min-width:0;font:inherit;padding:.65rem 1rem;border:2px solid var(--line);border-radius:999px;color:var(--ink);background:#fff}
+.finder-search input:focus{border-color:var(--green);outline:0}
+.helper{color:var(--muted);font-size:.9rem;margin:.5rem 0 0}
+.filters{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem;margin:1.25rem 0;padding:1rem;background:var(--bg);border:1px solid var(--line);border-radius:var(--r)}
+.filters label{display:block;font-size:.8rem;font-weight:700;color:var(--muted);margin-bottom:.2rem}
+.filters select{width:100%;font:inherit;padding:.5rem .6rem;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.finder-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:1.25rem;align-items:start}
+.map-wrap{position:sticky;top:84px;height:540px;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:var(--green-100)}
+#map{position:absolute;inset:0}
+.map-overlay{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:.6rem;text-align:center;padding:1.5rem;background:rgba(255,255,255,.9);z-index:2}
+.map-overlay.error{color:#8a1c14}
+.spinner{width:30px;height:30px;border:4px solid var(--green-100);border-top-color:var(--green);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.results-status{margin:0 0 .75rem;color:var(--muted);font-size:.92rem}
+.store-list{list-style:none;margin:0;padding:0;display:grid;gap:.9rem}
+.store h3{margin:0 0 .25rem}
+.store .meta{display:flex;flex-wrap:wrap;gap:.4rem .8rem;align-items:center;margin:.4rem 0;font-size:.92rem}
+.pill{font-size:.75rem;font-weight:700;border-radius:999px;padding:.1rem .6rem;border:1px solid var(--line);background:var(--bg);color:var(--muted)}
+.pill.ok{background:#e3f4ec;color:#166b46;border-color:#b8e0cc}
+.pill.closed{background:#fdecea;color:#8a1c14;border-color:#f3c3be}
+.store-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.6rem}
+.store-actions .btn{padding:.4rem .9rem;font-size:.9rem}
+.store-msg{padding:1.5rem 1rem;text-align:center;border:2px dashed var(--line);border-radius:var(--r);background:var(--bg)}
+.iw{font-family:inherit;color:#17302a;max-width:240px;line-height:1.45}
+.iw a{color:#166b46;font-weight:700}
+
+/* Demo map (no API key) */
+.demo-badge{position:absolute;left:.6rem;top:.6rem;z-index:3;background:#fff6dd;color:#6b5200;border:1px solid #f0dc9b;border-radius:999px;font-size:.75rem;font-weight:700;padding:.15rem .7rem}
+.demo-zoom{position:absolute;right:.6rem;bottom:1.2rem;z-index:3;display:grid;gap:.3rem}
+.demo-zoom button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:1.3rem;font-weight:700;line-height:1;cursor:pointer;color:var(--ink)}
+.demo-zoom button:hover{background:var(--green-100)}
+#map svg{display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none}
+.pin{cursor:pointer}.pin:focus-visible path{stroke:#17302a;stroke-width:3}
+.demo-iw{position:absolute;z-index:3;transform:translate(-50%,-100%);background:#fff;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);padding:.7rem 1.6rem .7rem .9rem;max-width:230px;font-size:.88rem;line-height:1.4}
+.demo-iw button{position:absolute;top:.15rem;right:.3rem;border:0;background:none;font-size:1.2rem;cursor:pointer;color:var(--muted)}
+
+.demo-open{position:absolute;right:.6rem;top:.6rem;z-index:3;padding:.25rem .8rem;font-size:.8rem;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+
+/* Account menu, wishlist, sign-in dialog */
+.account{position:relative}
+.account-btn{padding:.4rem .9rem}
+.account-list{position:absolute;right:0;top:calc(100% + .4rem);min-width:210px;list-style:none;margin:0;padding:.4rem;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 28px rgba(23,48,42,.18);z-index:30}
+.account-list a,.account-list button{display:block;width:100%;text-align:left;padding:.55rem .8rem;border:0;background:none;font:inherit;font-weight:600;color:var(--ink);border-radius:10px;cursor:pointer}
+.account-list [role=menuitem]:hover,.account-list [role=menuitem]:focus{background:var(--green-100);outline:0}
+.account-list [role=menuitem]:focus-visible{outline:3px solid #0b6b45;outline-offset:-3px}
+.med{position:relative}
+.wish-toggle{position:absolute;top:1.6rem;right:1.6rem;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+.wish-toggle svg{fill:none;stroke:currentColor;stroke-width:2}
+.wish-toggle[aria-pressed="true"]{color:#c62828;border-color:#f3c3be}
+.wish-toggle[aria-pressed="true"] svg{fill:currentColor}
+.dlg{border:0;border-radius:18px;padding:1.4rem;width:min(440px,92vw);box-shadow:0 20px 50px rgba(0,0,0,.3);color:var(--ink)}
+.dlg::backdrop{background:rgba(23,48,42,.5)}
+.dlg h2{font-size:1.4rem}
+.cart-dlg{width:min(680px,92vw);max-height:85vh;overflow:auto}
+.cart-items{list-style:none;margin:1rem 0;padding:0;display:grid;gap:.65rem}
+.cart-line{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:.75rem;padding:.8rem 0;border-bottom:1px solid var(--line)}
+.cart-line-title{font-weight:700}
+.cart-qty{display:flex;align-items:center;gap:.4rem}
+.cart-qty button{width:34px;height:34px;border:1px solid var(--line);border-radius:50%;background:#fff;color:var(--green-dark);font:inherit;font-weight:700;cursor:pointer}
+.cart-qty button:hover:not(:disabled){background:var(--green-100)}
+.cart-qty button:disabled{opacity:.45;cursor:not-allowed}
+.cart-total{display:flex;justify-content:space-between;gap:1rem;font-size:1.1rem;font-weight:800;padding-top:.6rem;border-top:2px solid var(--line)}
+.cart-empty{text-align:center;padding:1.5rem .5rem;color:var(--muted)}
+.payment-method{margin:1rem 0 0;padding:.8rem 1rem;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.payment-method legend{font-size:.85rem;font-weight:700;padding:0 .25rem}
+.payment-method label{display:flex;align-items:center;gap:.55rem;font-weight:700}
+.payment-method input{accent-color:var(--green)}
+.order-success{text-align:center}
+.success-icon{display:grid;place-items:center;width:68px;height:68px;margin:0 auto 1rem;border-radius:50%;background:var(--green-100);color:var(--green-dark);font-size:2.5rem;font-weight:800}
+.dlg label{display:block;font-size:.85rem;font-weight:700;margin:.8rem 0 .2rem}
+.dlg input,.dlg textarea{width:100%;font:inherit;padding:.55rem .7rem;border:2px solid var(--line);border-radius:10px;color:var(--ink);background:#fff}
+.dlg input:focus,.dlg textarea:focus{border-color:var(--green);outline:0}
+.dlg-actions{display:flex;gap:.5rem;justify-content:flex-end;margin-top:1.1rem}
+.linkbtn{background:none;border:0;color:var(--green-dark);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0;margin-top:.9rem}
+.acc-dl{display:grid;gap:.6rem;margin:.8rem 0 0}
+.acc-dl>div{display:grid;grid-template-columns:120px 1fr;gap:.4rem;border-bottom:1px solid var(--line);padding-bottom:.5rem}
+.acc-dl dt{font-weight:700;color:var(--muted);font-size:.9rem}.acc-dl dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}
+@media (max-width:820px){.account{width:100%}.account-btn{width:100%}.account-list{position:static;box-shadow:none;margin-top:.4rem}}
+@media (max-width:520px){.cart-line{grid-template-columns:1fr auto}.cart-line .cart-qty{grid-column:1}.cart-line .cart-line-total{grid-column:2;grid-row:1 / span 2;text-align:right}}
+
+/* Footer */
+.footer{background:#12362a;color:#d6e8df;padding:3rem 0 1.5rem}
+.footer .logo,.footer h3{color:#fff}
+.footer-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:2rem}
+.footer ul{list-style:none;margin:0;padding:0;display:grid;gap:.3rem}
+.footer a:hover{text-decoration:underline}
+.footer-text{margin:.6rem 0 0}
+.footer-bottom{border-top:1px solid rgba(255,255,255,.15);margin-top:2rem;padding-top:1rem;font-size:.88rem}
+.footer-bottom p{margin:.2rem 0}
+
+/* Toast */
+.toast{position:fixed;left:50%;bottom:1.25rem;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:.7rem 1.2rem;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:980px){.grid-4{grid-template-columns:repeat(2,1fr)}.filters{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:820px){.finder-grid{grid-template-columns:1fr}.map-wrap{position:relative;top:0;height:360px}}
+@media (prefers-reduced-motion:reduce){.spinner{animation:none}}
+@media (max-width:820px){
+  .burger{display:grid}
+  .links{display:none;position:absolute;top:68px;left:0;right:0;flex-direction:column;align-items:stretch;gap:.2rem;background:#fff;padding:1rem 1.25rem;border-bottom:1px solid var(--line);box-shadow:0 12px 24px rgba(0,0,0,.08)}
+  .links.open{display:flex}
+  .links>a{padding:.6rem 0}
+  .auth{margin-top:.5rem}.auth .btn{flex:1}
+  .hero-grid{grid-template-columns:1fr}.hero-art{max-width:320px;order:-1}
+  .grid-3,.footer-grid{grid-template-columns:1fr}
+}
+@media (max-width:520px){.grid-4{grid-template-columns:1fr}.search .btn{padding:.5rem .9rem}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.pt-chat-frame{position:fixed;right:20px;bottom:20px;z-index:62;width:60px;height:60px;border:0;background:transparent;overflow:hidden}
+@media (max-width:520px){.pt-chat-frame.pt-chat-frame-open{left:0;right:0;top:72px;bottom:0;width:100%;height:calc(100dvh - 72px)}}
+</style>
+</head>
+<body>
+
+<!-- SVG icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1 1 0 0 0 1 .8h8.8a1 1 0 0 0 1-.8L20 7H6"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-pill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-35 12 12)"/><path d="m9.5 9.5 5 5"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7.5-4.6-9.5-9.2C1.3 8.6 3.2 5 6.7 5c2 0 3.4 1.1 5.3 3 1.9-1.9 3.3-3 5.3-3 3.5 0 5.4 3.6 4.2 6.8C19.5 16.4 12 21 12 21z"/></symbol>
+  </defs>
+</svg>
+
+<header class="header">
+  <div class="container nav">
+    <a href="#home" class="logo" aria-label="PharmaTrack home">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1f8a5b"/><path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="#fff"/></svg>
+      <span>PharmaTrack</span>
+    </a>
+    <button class="icon-btn burger" id="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="main-nav">
+      <svg width="22" height="22" aria-hidden="true"><use href="#i-menu" id="menu-icon"/></svg>
+    </button>
+    <nav id="main-nav" class="links" aria-label="Main">
+      <a href="#home">Home</a>
+      <a href="#medicines">Medicines</a>
+      <a href="#stores">Find Stores</a>
+      <a href="#about">About Us</a>
+      <a href="#contact">Contact</a>
+      <a href="#medicines" class="link-icon"><svg width="16" height="16" aria-hidden="true"><use href="#i-search"/></svg> Search</a>
+      <div class="auth" id="guest-auth">
+        <a href="#login" class="btn btn-ghost" data-auth="login">Login</a>
+        <a href="#register" class="btn btn-solid" data-auth="register">Register</a>
+      </div>
+      <div class="account hidden" id="account-menu">
+        <button type="button" class="btn btn-outline account-btn" id="account-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="account-list">Hi, <span id="account-name"></span> <span aria-hidden="true">&#9662;</span></button>
+        <ul class="account-list hidden" id="account-list" role="menu" aria-label="Account">
+          <li role="none"><a role="menuitem" href="account.html" id="menu-account">My Account</a></li>
+          <li role="none"><a role="menuitem" href="order.html#/orders">My Orders</a></li>
+          <li role="none"><a role="menuitem" href="order.html#/support">Customer Support</a></li>
+          <li role="none"><button role="menuitem" type="button" id="logout-btn">Logout</button></li>
+        </ul>
+      </div>
+    </nav>
+    <button class="icon-btn" id="wish-btn" aria-label="Wishlist, 0 items">
+      <svg width="22" height="22" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:2"><use href="#i-heart"/></svg>
+      <span class="badge" id="wish-count" aria-hidden="true">0</span>
+    </button>
+    <button class="icon-btn" id="cart-btn" aria-label="Cart, 0 items">
+      <svg width="22" height="22" aria-hidden="true"><use href="#i-cart"/></svg>
+      <span class="badge" id="cart-count" aria-hidden="true">0</span>
+    </button>
+  </div>
+</header>
+
+<main id="home">
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <h1>Your Health, Our Priority.</h1>
+        <p class="lead">Discover medicines and place orders conveniently, all from one simple platform.</p>
+
+        <form class="search" id="search-form" role="search" novalidate>
+          <label for="med-search" class="sr">Search medicines</label>
+          <svg width="20" height="20" aria-hidden="true"><use href="#i-search"/></svg>
+          <input id="med-search" type="search" autocomplete="off" placeholder="Search for a medicine, e.g. Paracetamol">
+          <button type="submit" class="btn btn-solid">Search</button>
+        </form>
+        <p class="error hidden" id="search-error" role="alert">Please enter a medicine name.</p>
+        <ul class="suggest" id="suggest" aria-label="Suggestions"></ul>
+
+        <div class="cta">
+          <a href="#medicines" class="btn btn-solid btn-lg">Browse Medicines</a>
+          <a href="#about" class="btn btn-outline btn-lg">Learn More</a>
+        </div>
+      </div>
+
+      <svg viewBox="0 0 400 340" role="img" aria-label="Illustration of a medicine bottle, capsule and a health cross" class="hero-art">
+        <circle cx="200" cy="170" r="150" fill="#e3f4ec"/>
+        <rect x="130" y="90" width="110" height="170" rx="20" fill="#fff" stroke="#1f8a5b" stroke-width="4"/>
+        <rect x="145" y="62" width="80" height="38" rx="10" fill="#1f8a5b"/>
+        <rect x="145" y="140" width="80" height="80" rx="12" fill="#e3f4ec"/>
+        <path d="M178 160h14v14h14v14h-14v14h-14v-14h-14v-14h14z" fill="#1f8a5b"/>
+        <g transform="rotate(-30 295 120)">
+          <rect x="250" y="100" width="90" height="40" rx="20" fill="#1f8a5b"/>
+          <path d="M295 100h25a20 20 0 0 1 0 40h-25z" fill="#fff" stroke="#1f8a5b" stroke-width="4"/>
+        </g>
+        <circle cx="300" cy="245" r="26" fill="#fff" stroke="#1f8a5b" stroke-width="4"/>
+        <path d="M300 232v26M287 245h26" stroke="#1f8a5b" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="90" cy="110" r="8" fill="#1f8a5b" opacity=".35"/>
+        <circle cx="110" cy="270" r="12" fill="#1f8a5b" opacity=".2"/>
+      </svg>
+    </div>
+  </section>
+
+  <section class="section" id="medicines" aria-labelledby="med-h">
+    <div class="container">
+      <h2 id="med-h">Featured Medicines</h2>
+      <p class="note">Sample data for demonstration only. It does not reflect real pharmacy stock or prices.</p>
+      <div class="grid grid-4" id="med-grid"></div>
+      <div class="empty hidden" id="med-empty" role="status">
+        <p><strong>No matching medicines found.</strong></p>
+        <p>Check the spelling or try a different name.</p>
+        <button class="btn btn-outline" id="clear-search" type="button">Clear search</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="stores" aria-labelledby="stores-h">
+    <div class="container">
+      <h2 id="stores-h">Find Medical Stores Near You</h2>
+      <p class="loc">Vasai, Maharashtra</p>
+      <p class="note">Find nearby medical stores and explore their locations on the map.</p>
+
+      <form class="finder-search" id="finder-form" novalidate>
+        <label for="area-input" class="sr">Search area, PIN code, or medical store name</label>
+        <input id="area-input" type="search" placeholder="Area, PIN code, or medical store name" maxlength="60" autocomplete="off" aria-describedby="finder-help">
+        <button type="submit" class="btn btn-solid">Search</button>
+      </form>
+      <p class="helper" id="finder-help">Search an area or PIN code for nearby stores; in demo mode, search by medical store name. Medicine availability isn't provided.</p>
+      <p class="error hidden" id="finder-error" role="alert"></p>
+
+      <div class="filters" role="group" aria-label="Store filters">
+        <div><label for="f-distance">Distance</label>
+          <select id="f-distance"><option value="2">Within 2 km</option><option value="5" selected>Within 5 km</option><option value="10">Within 10 km</option></select></div>
+        <div><label for="f-open">Store availability</label>
+          <select id="f-open"><option value="all">All stores</option><option value="open">Open now (hours listed only)</option></select></div>
+        <div><label for="f-phone">Phone number</label>
+          <select id="f-phone"><option value="all">All stores</option><option value="listed">Phone listed</option><option value="unlisted">No phone listed</option></select></div>
+        <div><label for="f-sort">Sort by</label>
+          <select id="f-sort"><option value="near">Nearest first</option><option value="name">Name A&ndash;Z</option></select></div>
+      </div>
+
+      <div class="finder-grid">
+        <div class="map-wrap">
+          <div id="map" role="application" aria-label="Map of medical stores in Vasai"></div>
+          <div class="map-overlay" id="map-overlay" role="status"><span class="spinner" aria-hidden="true"></span><span>Loading map&hellip;</span></div>
+        </div>
+        <div>
+          <p class="results-status" id="results-status" aria-live="polite"></p>
+          <ol class="store-list" id="store-list"></ol>
+        </div>
+      </div>
+      <p class="note" style="margin-top:1rem">Store listings come from Google Maps and do not show whether a medicine is in stock. Please call the store to confirm.</p>
+    </div>
+  </section>
+
+  <section class="section alt" aria-labelledby="why-h">
+    <div class="container">
+      <h2 id="why-h">Why Choose PharmaTrack?</h2>
+      <p class="note">Planned platform features, being built in phases.</p>
+      <div class="grid grid-4">
+        <div class="card"><span class="feat-icon"><svg width="24" height="24" aria-hidden="true"><use href="#i-search"/></svg></span><h3>Easy Medicine Search</h3><p class="muted">Look up medicines by name and see matching results instantly.</p></div>
+        <div class="card"><span class="feat-icon"><svg width="24" height="24" aria-hidden="true"><use href="#i-cart"/></svg></span><h3>Convenient Ordering</h3><p class="muted">Add what you need to your cart and order from one place.</p></div>
+        <div class="card"><span class="feat-icon"><svg width="24" height="24" aria-hidden="true"><use href="#i-pin"/></svg></span><h3>Order Tracking</h3><p class="muted">Follow the progress of your order from your account.</p></div>
+        <div class="card"><span class="feat-icon"><svg width="24" height="24" aria-hidden="true"><use href="#i-info"/></svg></span><h3>Medicine Information</h3><p class="muted">Find basic details about each medicine in one spot.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="how-h">
+    <div class="container">
+      <h2 id="how-h">How It Works</h2>
+      <ol class="grid grid-3 steps">
+        <li class="card"><span class="step-num">1</span><h3>Search for a medicine</h3><p class="muted">Type a medicine name into the search bar.</p></li>
+        <li class="card"><span class="step-num">2</span><h3>Add to your cart</h3><p class="muted">Collect the medicines you need in your cart.</p></li>
+        <li class="card"><span class="step-num">3</span><h3>Sign in and check out</h3><p class="muted">Log in to confirm and place your order.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section alt" id="about" aria-labelledby="about-h">
+    <div class="container about">
+      <h2 id="about-h">About PharmaTrack</h2>
+      <p>PharmaTrack is a final-year project that aims to make medicine discovery and ordering simpler. It brings searching, cart building and order tracking into a single, easy-to-use website, with an admin panel for managing medicines developed separately.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="footer" id="contact">
+  <div class="container footer-grid">
+    <div>
+      <a href="#home" class="logo" aria-label="PharmaTrack home">
+        <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1f8a5b"/><path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="#fff"/></svg>
+        <span>PharmaTrack</span>
+      </a>
+      <p class="footer-text">Medicine search and ordering, made simple.</p>
+    </div>
+    <div>
+      <h3>Quick Links</h3>
+      <ul>
+        <li><a href="#home">Home</a></li>
+        <li><a href="#medicines">Medicines</a></li>
+        <li><a href="#about">About Us</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Contact</h3>
+      <ul>
+        <li>Email: [placeholder]</li>
+        <li>Phone: [placeholder]</li>
+        <li>Address: [placeholder]</li>
+        <li><a href="#privacy" data-soon="Privacy policy page coming soon.">Privacy Policy</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <p>Medicine availability and prices must be verified before purchase. Always consult a qualified healthcare professional or pharmacist.</p>
+    <p>&copy; <span id="year"></span> PharmaTrack. All rights reserved.</p>
+  </div>
+</footer>
+
+<dialog class="dlg" id="auth-dialog" aria-labelledby="auth-title">
+  <form id="auth-form" method="dialog" novalidate>
+    <h2 id="auth-title">Log in</h2>
+    <p class="muted" id="auth-msg"></p>
+    <p class="note" id="auth-storage-note" style="margin:.5rem 0 0">Your account is securely saved to PharmaTrack.</p>
+
+    <div id="reg-top">
+      <label for="a-name">Full name</label>
+      <input id="a-name" type="text" maxlength="60" autocomplete="name">
+      <label for="a-email">Email address</label>
+      <input id="a-email" type="email" maxlength="120" autocomplete="email">
+    </div>
+
+    <label for="a-phone">Phone number</label>
+    <input id="a-phone" type="tel" inputmode="numeric" maxlength="16" placeholder="10-digit mobile number" autocomplete="tel">
+
+    <div id="reg-address">
+      <label for="a-address">Delivery address</label>
+      <textarea id="a-address" rows="2" maxlength="200" autocomplete="street-address"></textarea>
+    </div>
+
+    <label for="a-pass">Password</label>
+    <input id="a-pass" type="password" maxlength="64" autocomplete="current-password">
+
+    <div id="reg-confirm">
+      <label for="a-pass2">Confirm password</label>
+      <input id="a-pass2" type="password" maxlength="64" autocomplete="new-password">
+    </div>
+
+    <p class="error hidden" id="auth-error" role="alert"></p>
+    <div class="dlg-actions">
+      <button type="button" class="btn btn-outline" id="auth-cancel">Cancel</button>
+      <button type="submit" class="btn btn-solid" id="auth-submit">Log in</button>
+    </div>
+    <button type="button" class="linkbtn" id="auth-switch"></button>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="account-dialog" aria-labelledby="acc-title">
+  <h2 id="acc-title">My Account</h2>
+  <dl class="acc-dl">
+    <div><dt>Full name</dt><dd id="ad-name"></dd></div>
+    <div><dt>Email address</dt><dd id="ad-email"></dd></div>
+    <div><dt>Phone number</dt><dd id="ad-phone"></dd></div>
+    <div><dt>Delivery address</dt><dd id="ad-address"></dd></div>
+    <div><dt>Member since</dt><dd id="ad-created"></dd></div>
+  </dl>
+  <p class="note">Your password is never shown. Edit Profile is a future feature.</p>
+  <div class="dlg-actions"><button type="button" class="btn btn-solid" id="acc-close">Close</button></div>
+</dialog>
+
+<dialog class="dlg cart-dlg" id="cart-dialog" aria-labelledby="cart-title">
+  <h2 id="cart-title">Your Cart</h2>
+  <p class="muted" id="cart-status" aria-live="polite"></p>
+  <ul class="cart-items" id="cart-items"></ul>
+  <p class="cart-total" id="cart-total"></p>
+  <fieldset class="payment-method">
+    <legend>Payment method</legend>
+    <label><input type="radio" name="payment-method" checked disabled> Cash on Delivery (COD)</label>
+  </fieldset>
+  <div class="dlg-actions">
+    <button type="button" class="btn btn-outline" id="cart-close">Continue shopping</button>
+    <button type="button" class="btn btn-solid" id="place-order" disabled>Place Order</button>
+  </div>
+</dialog>
+
+<dialog class="dlg order-success" id="order-success" aria-labelledby="order-success-title">
+  <span class="success-icon" role="img" aria-label="Success">&#10003;</span>
+  <h2 id="order-success-title">Order Placed!</h2>
+  <p class="muted">Your demo order has been placed with Cash on Delivery.</p>
+  <div class="dlg-actions"><button type="button" class="btn btn-solid" id="order-success-close">Continue shopping</button></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* Sample data (demonstration only, NOT real stock).
+     Later: replace with fetch("api/medicines.php?q=...") backed by MySQL. */
+  var SAMPLE_MEDICINES = [
+    { id: 1, name: "Paracetamol 500 mg", category: "Pain & Fever", price: 25, details: "medicine%20details/paracetamol.html" },
+    { id: 2, name: "Cetirizine 10 mg", category: "Allergy", price: 40, details: "medicine%20details/cetirizine.html" },
+    { id: 3, name: "Vitamin C Tablets", category: "Supplements", price: 120, details: "medicine%20details/vitamin-c.html" },
+    { id: 4, name: "ORS Sachet", category: "Hydration", price: 20, details: "medicine%20details/ors.html" },
+    { id: 5, name: "Ibuprofen 400 mg", category: "Pain & Fever", price: 35, details: "medicine%20details/ibuprofen.html" },
+    { id: 6, name: "Antacid Chewable Tablets", category: "Digestive Care", price: 60, details: "medicine%20details/antacid.html" },
+    { id: 7, name: "Multivitamin Tablets", category: "Supplements", price: 180, details: "medicine%20details/multivitamin.html" },
+    { id: 8, name: "Antiseptic Solution", category: "First Aid", price: 85, details: "medicine%20details/antiseptic.html" }
+  ];
+
+  var CART_KEY = "pharmatrack_cart_v1";
+  var MAX_QTY = 10;
+  var toastTimer = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var els = {
+    toggle: $("menu-toggle"), icon: $("menu-icon"), nav: $("main-nav"),
+    cartBtn: $("cart-btn"), cartCount: $("cart-count"),
+    cartDialog: $("cart-dialog"), cartItems: $("cart-items"), cartStatus: $("cart-status"),
+    cartTotal: $("cart-total"), cartClose: $("cart-close"), placeOrder: $("place-order"),
+    orderSuccess: $("order-success"), orderSuccessClose: $("order-success-close"),
+    form: $("search-form"), input: $("med-search"), error: $("search-error"),
+    suggest: $("suggest"), grid: $("med-grid"), empty: $("med-empty"),
+    clear: $("clear-search"), heading: $("med-h"), toast: $("toast"), year: $("year")
+  };
+
+  /* ---------- Helpers ---------- */
+  function showToast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { els.toast.classList.remove("show"); }, 2600);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  /* ---------- Mobile menu ---------- */
+  function setMenu(open) {
+    els.nav.classList.toggle("open", open);
+    els.toggle.setAttribute("aria-expanded", String(open));
+    els.toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    els.icon.setAttribute("href", open ? "#i-close" : "#i-menu");
+  }
+
+  /* ---------- Cart ---------- */
+  function readCart() {
+    try {
+      var data = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
+      if (!Array.isArray(data)) throw new Error("Cart data is not a list.");
+      var clean = [];
+      data.forEach(function (line) {
+        var id = Number(line && line.id), qty = Math.floor(Number(line && line.qty));
+        if (SAMPLE_MEDICINES.some(function (m) { return m.id === id; }) && qty > 0) {
+          var existing = clean.find(function (item) { return item.id === id; });
+          if (existing) existing.qty = Math.min(MAX_QTY, existing.qty + qty);
+          else clean.push({ id: id, qty: Math.min(MAX_QTY, qty) });
+        }
+      });
+      return clean;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveCart(cart) {
+    try {
+      localStorage.setItem(CART_KEY, JSON.stringify(cart));
+      return true;
+    } catch (e) {
+      showToast("Could not save your cart. Allow site storage and try again.");
+      return false;
+    }
+  }
+
+  function refreshCartBadge(cart) {
+    if (!cart) return false;
+    var count = cart.reduce(function (sum, line) { return sum + line.qty; }, 0);
+    els.cartCount.textContent = count;
+    els.cartBtn.setAttribute("aria-label", "Cart, " + count + (count === 1 ? " item" : " items"));
+    return true;
+  }
+
+  function renderCart() {
+    var cart = readCart();
+    els.cartItems.textContent = "";
+    if (!cart) {
+      els.cartStatus.textContent = "Your cart could not be read. Check browser storage and reload the page.";
+      els.cartTotal.textContent = "";
+      els.placeOrder.disabled = true;
+      return;
+    }
+    refreshCartBadge(cart);
+    els.placeOrder.disabled = cart.length === 0;
+    var total = 0;
+    if (!cart.length) {
+      els.cartStatus.textContent = "";
+      var empty = document.createElement("p");
+      empty.className = "cart-empty";
+      empty.textContent = "Your cart is empty.";
+      els.cartItems.appendChild(empty);
+      els.cartTotal.textContent = "";
+      return;
+    }
+    els.cartStatus.textContent = "Sample items and prices only; availability is not verified.";
+    cart.forEach(function (line) {
+      var medicine = SAMPLE_MEDICINES.find(function (m) { return m.id === line.id; });
+      var lineTotal = medicine.price * line.qty;
+      total += lineTotal;
+      var row = document.createElement("li");
+      row.className = "cart-line";
+      var details = document.createElement("div");
+      var title = document.createElement("a");
+      title.className = "cart-line-title";
+      title.href = medicine.details;
+      title.textContent = medicine.name;
+      details.appendChild(title);
+      var price = document.createElement("p");
+      price.className = "muted";
+      price.textContent = "₹" + medicine.price + " each";
+      details.appendChild(price);
+      var controls = document.createElement("div");
+      controls.className = "cart-qty";
+      var decrease = document.createElement("button");
+      decrease.type = "button";
+      decrease.textContent = "−";
+      decrease.setAttribute("aria-label", line.qty === 1 ? "Remove " + medicine.name + " from cart" : "Remove one " + medicine.name);
+      decrease.setAttribute("data-cart-action", "decrease");
+      decrease.setAttribute("data-id", line.id);
+      var quantity = document.createElement("span");
+      quantity.textContent = line.qty;
+      quantity.setAttribute("aria-label", "Quantity");
+      var increase = document.createElement("button");
+      increase.type = "button";
+      increase.textContent = "+";
+      increase.setAttribute("aria-label", "Add one " + medicine.name);
+      increase.disabled = line.qty >= MAX_QTY;
+      increase.setAttribute("data-cart-action", "increase");
+      increase.setAttribute("data-id", line.id);
+      controls.appendChild(decrease);
+      controls.appendChild(quantity);
+      controls.appendChild(increase);
+      var amount = document.createElement("strong");
+      amount.className = "cart-line-total";
+      amount.textContent = "₹" + lineTotal;
+      row.appendChild(details);
+      row.appendChild(controls);
+      row.appendChild(amount);
+      els.cartItems.appendChild(row);
+    });
+    els.cartTotal.textContent = "Total: ₹" + total;
+  }
+
+  function addToCart(id) {
+    var medicine = SAMPLE_MEDICINES.find(function (m) { return m.id === Number(id); });
+    if (!medicine) return;
+    var cart = readCart();
+    if (!cart) {
+      showToast("Could not read your cart. Check browser storage and reload the page.");
+      return;
+    }
+    var line = cart.find(function (item) { return item.id === medicine.id; });
+    if (line && line.qty >= MAX_QTY) {
+      showToast("Maximum " + MAX_QTY + " of " + medicine.name + " per order.");
+      return;
+    }
+    if (line) line.qty += 1;
+    else cart.push({ id: medicine.id, qty: 1 });
+    if (!saveCart(cart)) return;
+    refreshCartBadge(cart);
+    showToast(medicine.name + " added to cart (demo).");
+  }
+
+  /* ---------- Search ---------- */
+  function findMedicines(q) {
+    q = q.trim().toLowerCase();
+    if (!q) return SAMPLE_MEDICINES;
+    return SAMPLE_MEDICINES.filter(function (m) {
+      return (m.name + " " + m.category).toLowerCase().indexOf(q) !== -1;
+    });
+  }
+
+  function renderSuggestions(q, results) {
+    els.suggest.innerHTML = "";
+    if (!q.trim()) return;
+    if (!results.length) {
+      els.suggest.innerHTML = '<li class="muted">No suggestions</li>';
+      return;
+    }
+    results.slice(0, 4).forEach(function (m) {
+      var li = document.createElement("li");
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = m.name;
+      b.addEventListener("click", function () {
+        els.input.value = m.name;
+        update();
+      });
+      li.appendChild(b);
+      els.suggest.appendChild(li);
+    });
+  }
+
+  function renderCards(results) {
+    els.grid.innerHTML = results.map(function (m) {
+      var n = escapeHtml(m.name);
+      return '<article class="card med">' +
+        '<button class="wish-toggle" type="button" data-action="wish" data-id="' + m.id + '" aria-pressed="false" aria-label="Add ' + n + ' to wishlist"><svg width="20" height="20" aria-hidden="true"><use href="#i-heart"/></svg></button>' +
+        '<div class="med-img" role="img" aria-label="Placeholder image for ' + n + '"><svg width="44" height="44" aria-hidden="true"><use href="#i-pill"/></svg></div>' +
+        '<h3>' + n + '</h3>' +
+        '<p class="muted">' + escapeHtml(m.category) + '</p>' +
+        '<p class="price">&#8377;' + m.price + ' <small>sample price</small></p>' +
+        '<span class="tag">Demo data &middot; availability not real</span>' +
+        '<div class="med-actions">' +
+          '<a class="btn btn-outline" href="' + m.details + '">View Details</a>' +
+          '<button class="btn btn-solid" type="button" data-action="add" data-id="' + m.id + '">Add to Cart</button>' +
+        '</div></article>';
+    }).join("");
+  }
+
+  function update() {
+    var q = els.input.value;
+    var results = findMedicines(q);
+    els.error.classList.add("hidden");
+    els.heading.textContent = q.trim() ? "Results for \u201C" + q.trim() + "\u201D" : "Featured Medicines";
+    els.grid.classList.toggle("hidden", results.length === 0);
+    els.empty.classList.toggle("hidden", results.length !== 0);
+    renderCards(results);
+    renderSuggestions(q, results);
+  }
+
+  /* ---------- Event listeners ---------- */
+  els.toggle.addEventListener("click", function () {
+    setMenu(!els.nav.classList.contains("open"));
+  });
+  els.nav.addEventListener("click", function (e) {
+    if (e.target.closest("a")) setMenu(false);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") setMenu(false);
+  });
+
+  els.input.addEventListener("input", update);
+
+  els.form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!els.input.value.trim()) {
+      els.error.classList.remove("hidden");
+      els.input.focus();
+      return;
+    }
+    update();
+    $("medicines").scrollIntoView({ behavior: "smooth" });
+  });
+
+  els.clear.addEventListener("click", function () {
+    els.input.value = "";
+    update();
+    els.input.focus();
+  });
+
+  els.grid.addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-action]");
+    if (!btn) return;
+    if (btn.getAttribute("data-action") === "add") addToCart(btn.getAttribute("data-id"));
+  });
+
+  els.cartBtn.addEventListener("click", function () {
+    renderCart();
+    els.cartDialog.showModal();
+  });
+  els.cartClose.addEventListener("click", function () { els.cartDialog.close(); });
+  els.placeOrder.addEventListener("click", function () {
+    var cart = readCart();
+    if (!cart) {
+      showToast("Could not read your cart. Check browser storage and reload the page.");
+      return;
+    }
+    if (!cart.length) {
+      showToast("Add a medicine to your cart before placing an order.");
+      renderCart();
+      return;
+    }
+    if (!saveCart([])) return;
+    refreshCartBadge([]);
+    renderCart();
+    els.cartDialog.close();
+    els.orderSuccess.showModal();
+  });
+  els.orderSuccessClose.addEventListener("click", function () { els.orderSuccess.close(); });
+  els.cartItems.addEventListener("click", function (e) {
+    var button = e.target.closest("button[data-cart-action]");
+    if (!button) return;
+    var cart = readCart();
+    if (!cart) {
+      showToast("Could not read your cart. Check browser storage and reload the page.");
+      return;
+    }
+    var id = Number(button.getAttribute("data-id"));
+    var line = cart.find(function (item) { return item.id === id; });
+    if (!line) return;
+    if (button.getAttribute("data-cart-action") === "increase" && line.qty < MAX_QTY) line.qty += 1;
+    else if (button.getAttribute("data-cart-action") === "decrease" && line.qty > 1) line.qty -= 1;
+    else if (button.getAttribute("data-cart-action") === "decrease") cart.splice(cart.indexOf(line), 1);
+    if (saveCart(cart)) renderCart();
+  });
+
+  window.addEventListener("storage", function (e) {
+    if (e.key === CART_KEY) {
+      var cart = readCart();
+      refreshCartBadge(cart);
+      if (els.cartDialog.open) renderCart();
+    }
+  });
+
+  document.querySelectorAll("[data-soon]").forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      e.preventDefault();
+      showToast(a.getAttribute("data-soon"));
+    });
+  });
+
+  /* ---------- Init ---------- */
+  els.year.textContent = new Date().getFullYear();
+  refreshCartBadge(readCart());
+  update();
+  if (new URLSearchParams(window.location.search).get("cart") === "open") {
+    renderCart();
+    els.cartDialog.showModal();
+  }
+})();
+</script>
+
+<script>
+/* ===== Nearby Medical Stores (Google Maps JS API + Places API (New)) ===== */
+(function () {
+  "use strict";
+
+  var CONFIG = {
+    // Paste your browser key here. Restrict it by HTTP referrer and to the
+    // Maps JavaScript, Places (New) and Geocoding APIs. Never use a server key.
+    API_KEY: "",
+    MAP_ID: "DEMO_MAP_ID",              // replace with your own Map ID for production
+    CENTER: { lat: 19.3919, lng: 72.8397 }, // Vasai, Maharashtra (fallback view)
+    HOME_NAME: "Bhausaheb Vartak College, Vasai Road (W)",
+    HOME_QUERY: "Bhausaheb Vartak College, Vasai Road West, Vasai, Maharashtra", // looked up by Google; edit if it picks the wrong campus
+    MAX_RESULTS: 5,
+    FETCH_COUNT: 20,
+    MAX_KM_FROM_VASAI: 25
+  };
+  var FALLBACK_URL = "https://www.google.com/maps/search/?api=1&query=" +
+    encodeURIComponent("medical stores near Vasai, Maharashtra");
+
+  var $ = function (id) { return document.getElementById(id); };
+  var el = {
+    form: $("finder-form"), input: $("area-input"), err: $("finder-error"),
+    dist: $("f-distance"), open: $("f-open"), phone: $("f-phone"), sort: $("f-sort"),
+    mapDiv: $("map"), overlay: $("map-overlay"), status: $("results-status"), list: $("store-list")
+  };
+  var S = { map: null, lib: {}, info: null, geocoder: null, origin: CONFIG.CENTER, label: CONFIG.HOME_NAME,
+            originMarker: null, all: [], shown: [], markers: [], token: 0, ready: false };
+
+  /* ---------- Small helpers ---------- */
+  function h(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function kmBetween(a, b) {
+    var r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+    var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 6371 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+  }
+  function fmtDist(km) { return km < 1 ? Math.round(km * 1000) + " m" : km.toFixed(1) + " km"; }
+  function directionsUrl(s) {
+    return "https://www.google.com/maps/dir/?api=1&destination=" + s.lat + "," + s.lng +
+      "&destination_place_id=" + encodeURIComponent(s.id) +
+      "&origin=" + encodeURIComponent(CONFIG.HOME_NAME + ", Vasai, Maharashtra, India");
+  }
+  function fallbackLink() {
+    var a = h("a", "btn btn-outline", "Search on Google Maps");
+    a.href = FALLBACK_URL; a.target = "_blank"; a.rel = "noopener";
+    return a;
+  }
+  function setFormError(msg) {
+    el.err.textContent = msg || "";
+    el.err.classList.toggle("hidden", !msg);
+  }
+  function setOverlay(kind, msg) {
+    el.overlay.textContent = "";
+    el.overlay.className = "map-overlay" + (kind ? " " + kind : " hidden");
+    if (!kind) return;
+    if (kind === "loading") el.overlay.appendChild(h("span", "spinner"));
+    el.overlay.appendChild(h("span", null, msg));
+    if (kind === "error") el.overlay.appendChild(fallbackLink());
+  }
+  function showMessage(msg, withLink) {
+    el.list.textContent = "";
+    var li = h("li", "store-msg");
+    li.appendChild(h("p", null, msg));
+    if (withLink) li.appendChild(fallbackLink());
+    el.list.appendChild(li);
+  }
+
+  /* ---------- Load Google Maps ---------- */
+  function mapFailure(msg) {
+    setOverlay("error", msg);
+    el.status.textContent = "";
+    showMessage(msg, true);
+  }
+  window.gm_authFailure = function () {
+    mapFailure("Google Maps rejected the API key. Check the key, its referrer restrictions and that billing is enabled.");
+  };
+  function loadMaps() {
+    if (!CONFIG.API_KEY) {
+      startDemo();
+      return;
+    }
+    window.__ptMapsReady = initMap;
+    var s = document.createElement("script");
+    s.src = "https://maps.googleapis.com/maps/api/js?key=" + encodeURIComponent(CONFIG.API_KEY) +
+            "&v=weekly&loading=async&callback=__ptMapsReady";
+    s.async = true;
+    s.onerror = function () { mapFailure("Google Maps could not be loaded. Check your internet connection."); };
+    document.head.appendChild(s);
+  }
+
+  async function initMap() {
+    try {
+      var g = google.maps;
+      var libs = await Promise.all([g.importLibrary("maps"), g.importLibrary("marker"),
+                                    g.importLibrary("places"), g.importLibrary("geocoding")]);
+      S.lib = { maps: libs[0], marker: libs[1], places: libs[2], geocoding: libs[3] };
+      S.map = new S.lib.maps.Map(el.mapDiv, {
+        center: CONFIG.CENTER, zoom: 13, mapId: CONFIG.MAP_ID,
+        mapTypeControl: false, streetViewControl: false, fullscreenControl: true
+      });
+      S.info = new S.lib.maps.InfoWindow();
+      S.geocoder = new S.lib.geocoding.Geocoder();
+      S.ready = true;
+      var home = CONFIG.CENTER;
+      try {
+        var gr = await S.geocoder.geocode({ address: CONFIG.HOME_QUERY, componentRestrictions: { country: "IN" } });
+        var gl = gr.results[0].geometry.location;
+        var cand = { lat: gl.lat(), lng: gl.lng() };
+        if (kmBetween(CONFIG.CENTER, cand) <= CONFIG.MAX_KM_FROM_VASAI) home = cand;
+      } catch (e) { /* keep the Vasai fallback */ }
+      S.map.setCenter(home);
+      run(home, CONFIG.HOME_NAME);
+    } catch (e) {
+      mapFailure("The map could not be started. Check that the Maps JavaScript API is enabled for your key.");
+    }
+  }
+
+  /* ---------- Places search ---------- */
+  async function fetchStores(origin) {
+    var radiusKm = Number(el.dist.value);
+    var res = await S.lib.places.Place.searchNearby({
+      fields: ["id", "displayName", "formattedAddress", "location", "nationalPhoneNumber",
+               "regularOpeningHours", "utcOffsetMinutes"],
+      locationRestriction: { center: origin, radius: radiusKm * 1000 },
+      includedPrimaryTypes: ["pharmacy", "drugstore"],
+      maxResultCount: CONFIG.FETCH_COUNT,
+      rankPreference: S.lib.places.SearchNearbyRankPreference.DISTANCE
+    });
+    return Promise.all((res.places || []).map(async function (p) {
+      var open = null;
+      try { var o = await p.isOpen(); if (typeof o === "boolean") open = o; } catch (e) { /* hours unknown */ }
+      var pos = { lat: p.location.lat(), lng: p.location.lng() };
+      return { id: p.id, name: p.displayName || "Unnamed store", address: p.formattedAddress || "",
+               phone: p.nationalPhoneNumber || "", open: open, lat: pos.lat, lng: pos.lng,
+               dist: kmBetween(origin, pos) };
+    }));
+  }
+
+  async function run(origin, label) {
+    if (S.demo) { demoRender(); return; }
+    var t = ++S.token;
+    S.origin = origin; S.label = label;
+    setOverlay("loading", "Finding medical stores…");
+    placeOriginMarker();
+    try {
+      var stores = await fetchStores(origin);
+      if (t !== S.token) return;
+      S.all = stores;
+      setOverlay(null);
+      render();
+    } catch (e) {
+      if (t !== S.token) return;
+      S.all = []; clearMarkers();
+      mapFailure("Store search failed. Check that Places API (New) is enabled for your key, then try again.");
+    }
+  }
+
+  /* ---------- Rendering ---------- */
+  function placeOriginMarker() {
+    if (S.originMarker) S.originMarker.map = null;
+    var pin = new S.lib.marker.PinElement({ background: "#17302a", borderColor: "#17302a", glyphColor: "#fff" });
+    S.originMarker = new S.lib.marker.AdvancedMarkerElement({
+      map: S.map, position: S.origin, title: "Search location: " + S.label, content: pin.element, zIndex: 1
+    });
+  }
+  function clearMarkers() {
+    S.markers.forEach(function (m) { m.map = null; });
+    S.markers = [];
+  }
+
+  function render() {
+    if (S.demo) { demoRender(); return; }
+    var radius = Number(el.dist.value);
+    var list = S.all.filter(function (s) { return s.dist <= radius; });
+    if (el.open.value === "open") list = list.filter(function (s) { return s.open === true; });
+    if (el.phone.value === "listed") list = list.filter(function (s) { return Boolean(s.phone); });
+    if (el.phone.value === "unlisted") list = list.filter(function (s) { return !s.phone; });
+    list.sort(el.sort.value === "name"
+      ? function (a, b) { return a.name.localeCompare(b.name); }
+      : function (a, b) { return a.dist - b.dist; });
+    var total = list.length;
+    S.shown = list.slice(0, CONFIG.MAX_RESULTS);
+
+    clearMarkers();
+    S.info.close();
+    el.list.textContent = "";
+
+    if (!S.shown.length) {
+      S.map.setCenter(S.origin); S.map.setZoom(14);
+      el.status.textContent = "";
+      showMessage(S.all.length && el.open.value === "open"
+        ? "No stores with verified opening hours are open right now. Try “All stores”."
+        : "No medical stores found within " + radius + " km of " + S.label + ". Try a larger distance or another area.", true);
+      return;
+    }
+
+    var bounds = new google.maps.LatLngBounds();
+    bounds.extend(S.origin);
+    S.shown.forEach(function (s, i) {
+      var m = new S.lib.marker.AdvancedMarkerElement({ map: S.map, position: { lat: s.lat, lng: s.lng }, title: s.name });
+      m.addListener("click", function () { openInfo(i); });
+      S.markers.push(m);
+      bounds.extend(m.position);
+      el.list.appendChild(card(s, i));
+    });
+    S.map.fitBounds(bounds, 60);
+    google.maps.event.addListenerOnce(S.map, "idle", function () { if (S.map.getZoom() > 16) S.map.setZoom(16); });
+    el.status.textContent = "Showing " + S.shown.length + " of " + total + " stores within " + radius +
+      " km of " + S.label + ". Distances are measured in a straight line.";
+  }
+
+  function statusPill(s) {
+    if (s.open === true) return h("span", "pill ok", "Open now");
+    if (s.open === false) return h("span", "pill closed", "Closed now");
+    return h("span", "pill", "Hours not verified");
+  }
+
+  function card(s, i) {
+    var li = h("li", "card store");
+    li.appendChild(h("h3", null, s.name));
+    li.appendChild(h("p", "muted", s.address || "Address not available"));
+    var meta = h("div", "meta");
+    meta.appendChild(h("span", null, fmtDist(s.dist) + " away"));
+    meta.appendChild(statusPill(s));
+    if (s.phone && S.demo) {
+      meta.appendChild(h("span", "muted", "Demo number (fictional): " + s.phone));
+    } else if (s.phone) {
+      var tel = h("a", null, s.phone);
+      tel.href = "tel:" + s.phone.replace(/[^\d+]/g, "");
+      meta.appendChild(tel);
+    } else {
+      meta.appendChild(h("span", "muted", "Phone not listed"));
+    }
+    li.appendChild(meta);
+    var actions = h("div", "store-actions");
+    var dir = h("a", "btn btn-solid", "Directions");
+    if (S.demo) {
+      dir.href = "#stores";
+      dir.addEventListener("click", function (e) { e.preventDefault(); demoDirections(i); });
+    } else { dir.href = directionsUrl(s); dir.target = "_blank"; dir.rel = "noopener"; }
+    dir.setAttribute("aria-label", "Directions to " + s.name);
+    var view = h("button", "btn btn-outline", "View on Map");
+    view.type = "button"; view.setAttribute("data-idx", i);
+    view.setAttribute("aria-label", "View " + s.name + " on map");
+    actions.appendChild(dir); actions.appendChild(view);
+    li.appendChild(actions);
+    return li;
+  }
+
+  function openInfo(i) {
+    var s = S.shown[i];
+    if (!s) return;
+    var box = h("div", "iw");
+    box.appendChild(h("strong", null, s.name));
+    box.appendChild(h("div", null, s.address || "Address not available"));
+    box.appendChild(h("div", null, fmtDist(s.dist) + " away · " +
+      (s.open === true ? "Open now" : s.open === false ? "Closed now" : "Hours not verified")));
+    if (s.phone) box.appendChild(h("div", null, s.phone));
+    var a = h("a", null, "Get directions");
+    a.href = directionsUrl(s); a.target = "_blank"; a.rel = "noopener";
+    box.appendChild(a);
+    S.info.setContent(box);
+    S.info.open({ map: S.map, anchor: S.markers[i] });
+  }
+
+  function viewOnMap(i) {
+    if (S.demo) { demoFocus(i); return; }
+    var s = S.shown[i];
+    if (!s) return;
+    S.map.panTo({ lat: s.lat, lng: s.lng });
+    S.map.setZoom(16);
+    openInfo(i);
+    if (window.matchMedia("(max-width:820px)").matches) el.mapDiv.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+
+  /* ---------- Search by area / PIN ---------- */
+  async function searchArea(q) {
+    if (S.demo) { demoSearch(q); return; }
+    if (!/^[A-Za-z0-9\s,.\-]{2,60}$/.test(q) || (/^\d+$/.test(q) && q.length !== 6)) {
+      setFormError("Enter a valid area name or a 6-digit PIN code.");
+      return;
+    }
+    setFormError("");
+    setOverlay("loading", "Searching for “" + q + "”…");
+    try {
+      var r = await S.geocoder.geocode({
+        address: q + ", Vasai, Maharashtra, India", componentRestrictions: { country: "IN" }
+      });
+      var loc = r.results[0].geometry.location;
+      var pt = { lat: loc.lat(), lng: loc.lng() };
+      if (kmBetween(CONFIG.CENTER, pt) > CONFIG.MAX_KM_FROM_VASAI) {
+        setOverlay(null);
+        setFormError("That location appears to be outside the Vasai area. Try a local area name or PIN code.");
+        return;
+      }
+      run(pt, q);
+    } catch (e) {
+      setOverlay(null);
+      setFormError(e && e.code === "ZERO_RESULTS"
+        ? "We couldn't find that area. Check the spelling or try a PIN code."
+        : "Location search failed. Check that the Geocoding API is enabled for your key.");
+    }
+  }
+
+  /* ---------- Events (each attached once) ---------- */
+  el.form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (S.ready) searchArea(el.input.value.trim());
+  });
+  el.dist.addEventListener("change", function () { if (S.ready) run(S.origin, S.label); });
+  el.open.addEventListener("change", function () { if (S.ready) render(); });
+  el.phone.addEventListener("change", function () { if (S.ready) render(); });
+  el.sort.addEventListener("change", function () { if (S.ready) render(); });
+  el.list.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-idx]");
+    if (b) viewOnMap(Number(b.getAttribute("data-idx")));
+  });
+
+  /* ---------- DEMO MODE (only when API_KEY is empty): fictional stores on an illustrative map ---------- */
+  var DEMO_STORES = [
+    { id: "demo-1", name: "CarePlus Pharmacy", phone: "000-000-0001", lat: 19.4012, lng: 72.8301 },
+    { id: "demo-2", name: "HealthFirst Chemist", phone: "000-000-0002", lat: 19.3855, lng: 72.8512 },
+    { id: "demo-3", name: "MediHub Store", phone: "000-000-0003", lat: 19.3778, lng: 72.8269 }
+  ];
+  var SVGNS = "http://www.w3.org/2000/svg";
+  var D = { svg: null, iw: null, c: { x: 500, y: 350, w: 1000 }, K: 14000, open: -1, query: "", drag: null, moved: false };
+  var DEMO_BASE =
+    '<defs><g id="roads"><path d="M-300 330C250 320 450 380 1300 300"/><path d="M-300 560C200 520 500 600 1300 520"/>' +
+    '<path d="M300 -300C330 100 420 300 450 1000"/><path d="M700 -300C690 200 760 400 740 1000"/>' +
+    '<path d="M-300 150C200 180 500 120 1300 140"/><path d="M120 -300C160 200 200 500 180 1000"/></g></defs>' +
+    '<rect x="-800" y="-800" width="2600" height="2300" fill="#eef2ea"/>' +
+    '<path d="M-800 -800H330C300 -700 250 120 180 160C110 200 60 260 -800 270Z" fill="#a9d3ee"/>' +
+    '<path d="M-800 560C80 540 140 600 200 1000H-800Z" fill="#a9d3ee"/>' +
+    '<ellipse cx="800" cy="210" rx="120" ry="75" fill="#cfe8c4"/><rect x="560" y="530" width="160" height="95" rx="22" fill="#cfe8c4"/>' +
+    '<rect x="470" y="400" width="70" height="50" rx="8" fill="#e3e6dc"/><rect x="590" y="240" width="80" height="60" rx="8" fill="#e3e6dc"/>' +
+    '<use href="#roads" fill="none" stroke="#d3d8cf" stroke-width="15" stroke-linecap="round"/>' +
+    '<use href="#roads" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/>' +
+    '<path d="M-300 450C300 420 600 470 1300 400" fill="none" stroke="#e0b94f" stroke-width="20" stroke-linecap="round"/>' +
+    '<path d="M-300 450C300 420 600 470 1300 400" fill="none" stroke="#f6d77a" stroke-width="14" stroke-linecap="round"/>' +
+    '<path d="M-300 250C300 240 650 280 1300 220" fill="none" stroke="#8a8f88" stroke-width="3" stroke-dasharray="10 8"/>' +
+    '<circle cx="500" cy="350" r="8" fill="#17302a" stroke="#fff" stroke-width="3"/>' +
+    '<text x="515" y="345" font-size="18" fill="#17302a" font-family="sans-serif" font-weight="700">Bhausaheb Vartak College (home)</text>' +
+    '<text x="20" y="690" font-size="14" fill="#5b7068" font-family="sans-serif">Illustrative map, not to scale</text>' +
+    '<g id="route"></g><g id="pins"></g>';
+
+  var COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+  function bearingWord(a, b) {
+    var r = Math.PI / 180, y = (b.lng - a.lng) * Math.cos(a.lat * r), x = b.lat - a.lat;
+    return COMPASS[Math.round(((Math.atan2(y, x) / r + 360) % 360) / 45) % 8];
+  }
+  function routeSummary(s, home, name) {
+    var road = s.dist * 1.3;
+    var car = Math.max(1, Math.round(road / 20 * 60)), walk = Math.max(1, Math.round(road / 5 * 60));
+    return ["From " + name,
+            "Head " + bearingWord(home, s) + " for about " + fmtDist(road) + " (demo estimate)",
+            "\u2248 " + car + " min by car \u00b7 " + walk + " min on foot",
+            "Arrive at " + s.name];
+  }
+  function drawRoute(svg, toX, toY) {
+    var r = svg.querySelector("#route");
+    r.textContent = "";
+    var p = document.createElementNS(SVGNS, "path");
+    p.setAttribute("d", "M500 350L" + toX + " " + toY);
+    p.setAttribute("fill", "none"); p.setAttribute("stroke", "#1f8a5b"); p.setAttribute("stroke-width", "6");
+    p.setAttribute("stroke-dasharray", "14 10"); p.setAttribute("stroke-linecap", "round");
+    r.appendChild(p);
+  }
+
+  function proj(lat, lng) {
+    return { x: 500 + (lng - CONFIG.CENTER.lng) * D.K, y: 350 - (lat - CONFIG.CENTER.lat) * D.K };
+  }
+  function dims() {
+    var W = D.svg.clientWidth || 1, H = D.svg.clientHeight || 1;
+    return { k: D.c.w / W, h: D.c.w * H / W };
+  }
+  function applyView() {
+    var d = dims();
+    D.svg.setAttribute("viewBox", (D.c.x - D.c.w / 2) + " " + (D.c.y - d.h / 2) + " " + D.c.w + " " + d.h);
+    D.svg.querySelectorAll(".pin").forEach(function (g) {
+      var s = S.shown[Number(g.getAttribute("data-i"))], p = proj(s.lat, s.lng);
+      g.setAttribute("transform", "translate(" + p.x + " " + p.y + ") scale(" + d.k + ")");
+    });
+    placeIw();
+  }
+  function placeIw() {
+    if (D.open < 0 || !S.shown[D.open]) { D.iw.classList.add("hidden"); return; }
+    var d = dims(), s = S.shown[D.open], p = proj(s.lat, s.lng);
+    D.iw.style.left = ((p.x - (D.c.x - D.c.w / 2)) / d.k) + "px";
+    D.iw.style.top = ((p.y - (D.c.y - d.h / 2)) / d.k - 48) + "px";
+    D.iw.classList.remove("hidden");
+  }
+  function openIw(i, extra) {
+    var s = S.shown[i];
+    if (!s) return;
+    D.open = i;
+    D.iw.textContent = "";
+    var x = h("button", null, "\u00d7");
+    x.type = "button"; x.setAttribute("aria-label", "Close");
+    D.iw.appendChild(x);
+    D.iw.appendChild(h("strong", null, s.name));
+    D.iw.appendChild(h("div", null, s.address));
+    D.iw.appendChild(h("div", null, fmtDist(s.dist) + " from the college \u00b7 Hours not verified"));
+    if (extra) extra.forEach(function (t, n) { D.iw.appendChild(h("div", n === 0 ? "muted" : null, t)); });
+    D.iw.appendChild(h("div", "pill", "Demo data \u00b7 fictional store"));
+    placeIw();
+  }
+  function demoFocus(i) {
+    var s = S.shown[i];
+    if (!s) return;
+    var p = proj(s.lat, s.lng);
+    D.c.w = 400; D.c.x = p.x;
+    D.c.y = p.y - 40 * dims().k;
+    openIw(i);
+    applyView();
+    if (window.matchMedia("(max-width:820px)").matches) el.mapDiv.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+  function demoDirections(i) {
+    var s = S.shown[i];
+    if (!s) return;
+    var p = proj(s.lat, s.lng), W = D.svg.clientWidth || 1, H = D.svg.clientHeight || 1;
+    drawRoute(D.svg, p.x, p.y);
+    D.c.x = (500 + p.x) / 2; D.c.y = (350 + p.y) / 2;
+    D.c.w = Math.min(1600, Math.max(320, Math.abs(p.x - 500) * 2.4, Math.abs(p.y - 350) * 2.4 * W / H));
+    openIw(i, routeSummary(s, CONFIG.CENTER, CONFIG.HOME_NAME));
+    applyView();
+    el.status.textContent = "Illustrative route from the college to " + s.name + ". Demo only, not real road directions.";
+    if (window.matchMedia("(max-width:820px)").matches) el.mapDiv.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
+  function zoomDemo(f) {
+    D.c.w = Math.min(1600, Math.max(250, D.c.w * f));
+    applyView();
+  }
+
+  function demoRender() {
+    var radius = Number(el.dist.value), q = D.query;
+    var list = S.demoAll.filter(function (s) {
+      return s.dist <= radius && (!q || s.name.toLowerCase().indexOf(q) !== -1) &&
+             (el.open.value !== "open" || s.open === true) &&
+             (el.phone.value === "all" || (el.phone.value === "listed" ? Boolean(s.phone) : !s.phone));
+    });
+    list.sort(el.sort.value === "name"
+      ? function (a, b) { return a.name.localeCompare(b.name); }
+      : function (a, b) { return a.dist - b.dist; });
+    S.shown = list; D.open = -1;
+    el.list.textContent = "";
+    var g = D.svg.querySelector("#pins");
+    g.textContent = "";
+    D.svg.querySelector("#route").textContent = "";
+    list.forEach(function (s, i) {
+      var pin = document.createElementNS(SVGNS, "g");
+      pin.setAttribute("class", "pin"); pin.setAttribute("data-i", i);
+      pin.setAttribute("tabindex", "0"); pin.setAttribute("role", "button");
+      pin.setAttribute("aria-label", s.name + " (demo store)");
+      pin.innerHTML = '<path d="M0 0C-12-14-14-22-14-28A14 14 0 1 1 14-28C14-22 12-14 0 0Z" fill="#1f8a5b" stroke="#fff" stroke-width="2"/><circle cy="-28" r="5" fill="#fff"/>';
+      g.appendChild(pin);
+      el.list.appendChild(card(s, i));
+    });
+    if (!list.length) showMessage("No demo stores match your filters. Try a larger distance or clear the search box.", false);
+    el.status.textContent = "Demo mode: showing " + list.length + " fictional store" + (list.length === 1 ? "" : "s") +
+      " within " + radius + " km of Bhausaheb Vartak College. Add a Google Maps API key for real results.";
+    D.c.x = 500; D.c.y = 350; D.c.w = 1000;
+    applyView();
+  }
+
+  function demoSearch(q) {
+    if (q && (!/^[A-Za-z0-9\s,.\-]{2,60}$/.test(q) || (/^\d+$/.test(q) && q.length !== 6))) {
+      setFormError("Enter a valid area name or a 6-digit PIN code.");
+      return;
+    }
+    setFormError("");
+    D.query = q.toLowerCase();
+    demoRender();
+    if (q) el.status.textContent = "Demo mode: area search needs a Google API key, so the box only filters demo stores by name.";
+  }
+
+  function openFullMap() {
+    window.open("map.html?d=" + encodeURIComponent(el.dist.value), "_blank");
+  }
+
+  function startDemo() {
+    S.demo = true; S.ready = true;
+    S.demoAll = DEMO_STORES.map(function (s) {
+      return { id: s.id, name: s.name, address: "Demo address, Vasai (fictional)", phone: s.phone, open: null,
+               lat: s.lat, lng: s.lng, dist: kmBetween(CONFIG.CENTER, { lat: s.lat, lng: s.lng }) };
+    });
+    el.mapDiv.textContent = "";
+    D.svg = document.createElementNS(SVGNS, "svg");
+    D.svg.setAttribute("aria-label", "Illustrative demo map of Vasai with three fictional medical stores");
+    D.svg.innerHTML = DEMO_BASE;
+    el.mapDiv.appendChild(D.svg);
+
+    var wrap = el.mapDiv.parentNode;
+    wrap.appendChild(h("div", "demo-badge", "Demo map \u00b7 fictional stores"));
+    var full = h("a", "btn btn-outline demo-open", "Open full map \u2197");
+    full.href = "map.html"; full.target = "_blank";
+    full.addEventListener("click", function (e) { e.preventDefault(); openFullMap(); });
+    wrap.appendChild(full);
+    var zoom = h("div", "demo-zoom");
+    var zin = h("button", null, "+"), zout = h("button", null, "\u2212");
+    zin.type = zout.type = "button";
+    zin.setAttribute("aria-label", "Zoom in"); zout.setAttribute("aria-label", "Zoom out");
+    zin.addEventListener("click", function () { zoomDemo(0.7); });
+    zout.addEventListener("click", function () { zoomDemo(1.4); });
+    zoom.appendChild(zin); zoom.appendChild(zout);
+    wrap.appendChild(zoom);
+    D.iw = h("div", "demo-iw hidden");
+    D.iw.addEventListener("click", function (e) {
+      if (e.target.tagName === "BUTTON") { D.open = -1; placeIw(); }
+    });
+    wrap.appendChild(D.iw);
+
+    D.svg.addEventListener("pointerdown", function (e) {
+      D.drag = { x: e.clientX, y: e.clientY, cx: D.c.x, cy: D.c.y }; D.moved = false;
+    });
+    D.svg.addEventListener("pointermove", function (e) {
+      if (!D.drag) return;
+      var dx = e.clientX - D.drag.x, dy = e.clientY - D.drag.y;
+      if (!D.moved) {
+        if (Math.abs(dx) + Math.abs(dy) < 5) return;
+        D.moved = true; D.svg.setPointerCapture(e.pointerId);
+      }
+      var k = dims().k;
+      D.c.x = D.drag.cx - dx * k; D.c.y = D.drag.cy - dy * k;
+      applyView();
+    });
+    ["pointerup", "pointercancel"].forEach(function (n) {
+      D.svg.addEventListener(n, function () { D.drag = null; });
+    });
+    D.svg.addEventListener("click", function (e) {
+      if (D.moved) { D.moved = false; return; }
+      var g = e.target.closest(".pin");
+      if (g) openIw(Number(g.getAttribute("data-i")));
+      else { D.open = -1; placeIw(); openFullMap(); }
+    });
+    D.svg.addEventListener("keydown", function (e) {
+      var g = e.target.closest && e.target.closest(".pin");
+      if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openIw(Number(g.getAttribute("data-i"))); }
+    });
+    window.addEventListener("resize", applyView);
+
+    setOverlay(null);
+    demoRender();
+  }
+
+  loadMaps();
+})();
+</script>
+<script src="file-auth.js"></script>
+<script>
+/* ===== Customer authentication and browser-local wishlist ===== */
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var el = {
+    guest: $("guest-auth"), menu: $("account-menu"), btn: $("account-btn"), list: $("account-list"),
+    name: $("account-name"), logout: $("logout-btn"), wishBtn: $("wish-btn"), wishCount: $("wish-count"),
+    menuWish: $("menu-wishlist"), menuAccount: $("menu-account"), grid: $("med-grid"), toast: $("toast"),
+    dlg: $("auth-dialog"), form: $("auth-form"), title: $("auth-title"), msg: $("auth-msg"), err: $("auth-error"),
+    submit: $("auth-submit"), swap: $("auth-switch"), cancel: $("auth-cancel"),
+    regTop: $("reg-top"), regAddr: $("reg-address"), regConf: $("reg-confirm"),
+    fName: $("a-name"), fEmail: $("a-email"), fPhone: $("a-phone"), fAddr: $("a-address"), fPass: $("a-pass"), fPass2: $("a-pass2"),
+    accDlg: $("account-dialog")
+  };
+  var mode = "login", toastTimer = null, currentUser = null;
+  if (location.protocol === "file:") {
+    $("auth-storage-note").textContent = "File mode: accounts are saved only in this browser and are not available to admins.";
+  }
+
+  function toast(m) {
+    el.toast.textContent = m; el.toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.toast.classList.remove("show"); }, 2600);
+  }
+  function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
+  function write(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
+  }
+  function getUser() { return currentUser; }
+  function wishKey(u) { return "pt_wishlist:" + u.phone; }
+  function getWish() { var u = getUser(); if (!u) return []; var a = read(wishKey(u)); return Array.isArray(a) ? a : []; }
+  function syncPresentationSession(user) {
+    try {
+      if (user) {
+        localStorage.setItem("pharmatrack_session_v1", JSON.stringify({
+          phone: user.phone,
+          name: user.name,
+          at: Date.now()
+        }));
+      } else {
+        localStorage.removeItem("pharmatrack_session_v1");
+      }
+    } catch (e) {}
+  }
+
+  function authProblemMessage() {
+    return "Could not reach the server. Check your connection and try again.";
+  }
+  async function postAuth(data) {
+    if (location.protocol === "file:") {
+      return window.PharmaTrackFileAuth.post(data);
+    }
+    var response = await fetch("../auth.php", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify(data)
+    });
+    var result = await response.json();
+    return { ok: response.ok, data: result };
+  }
+  function showResultError(result) {
+    var message = result.data.message || "Please check your details and try again.";
+    if (result.data.field === "phone" || result.data.field === "email") {
+      message += " Please log in if you already have an account.";
+    }
+    showError(message);
+  }
+
+  /* ----- render from the current auth state ----- */
+  function refreshHearts() {
+    var wish = getWish();
+    el.grid.querySelectorAll('button[data-action="wish"]').forEach(function (b) {
+      b.setAttribute("aria-pressed", String(wish.indexOf(Number(b.getAttribute("data-id"))) !== -1));
+    });
+  }
+  function render() {
+    var u = getUser(), n = getWish().length;
+    el.guest.classList.toggle("hidden", !!u);
+    el.menu.classList.toggle("hidden", !u);
+    if (u) el.name.textContent = u.name.split(" ")[0]; else closeMenu(false);
+    el.wishCount.textContent = n;
+    el.wishBtn.setAttribute("aria-label", "Wishlist, " + n + " items");
+    refreshHearts();
+  }
+
+  /* ----- login / register dialog ----- */
+  function setMode(m) {
+    mode = m;
+    var reg = m === "register";
+    el.title.textContent = reg ? "Create your account" : "Log in";
+    el.submit.textContent = reg ? "Create account" : "Log in";
+    el.swap.textContent = reg ? "Already have an account? Log in" : "New to PharmaTrack? Register";
+    [el.regTop, el.regAddr, el.regConf].forEach(function (n) { n.classList.toggle("hidden", !reg); });
+    el.fPass.setAttribute("autocomplete", reg ? "new-password" : "current-password");
+    el.err.classList.add("hidden");
+  }
+  function openDialog(m, message) {
+    setMode(m);
+    el.msg.textContent = message || "";
+    if (!el.dlg.open) el.dlg.showModal();
+    (m === "register" ? el.fName : el.fPhone).focus();
+  }
+  function showError(msg) { el.err.textContent = msg; el.err.classList.remove("hidden"); }
+  function cleanPhone(v) { return v.replace(/[\s-]/g, "").replace(/^\+?91(?=\d{10}$)/, ""); }
+
+  async function doRegister() {
+    var d = { name: el.fName.value.trim(), email: el.fEmail.value.trim(), phone: cleanPhone(el.fPhone.value),
+              address: el.fAddr.value.trim(), password: el.fPass.value, pass2: el.fPass2.value };
+    if (!/^[\p{L}][\p{L} .'\-]{1,59}$/u.test(d.name)) return showError("Enter your full name (2-60 letters).");
+    if (d.email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return showError("Enter a valid email address.");
+    if (!/^[6-9]\d{9}$/.test(d.phone)) return showError("Enter a valid 10-digit mobile number.");
+    if (d.address.length < 10 || d.address.length > 200) return showError("Enter your full delivery address (10-200 characters).");
+    if (d.password.length < 8) return showError("Password must be at least 8 characters.");
+    if (d.password !== d.pass2) return showError("The two passwords do not match.");
+    var registered = await postAuth({
+      action: "register", name: d.name, email: d.email, phone: d.phone,
+      address: d.address, password: d.password
+    });
+    if (!registered.ok) return showResultError(registered);
+
+    var loggedIn = await postAuth({ action: "login", phone: d.phone, password: d.password });
+    if (!loggedIn.ok) {
+      setMode("login");
+      el.fPhone.value = d.phone;
+      return showError("Your account was created. Please log in with your new credentials.");
+    }
+    currentUser = loggedIn.data.user;
+    syncPresentationSession(currentUser);
+    finish("Welcome, " + currentUser.name + "! Your account is ready.");
+  }
+  async function doLogin() {
+    var phone = cleanPhone(el.fPhone.value), pass = el.fPass.value;
+    if (!/^[6-9]\d{9}$/.test(phone)) return showError("Enter your 10-digit mobile number.");
+    if (!pass) return showError("Enter your password.");
+    var result = await postAuth({ action: "login", phone: phone, password: pass });
+    if (!result.ok) return showResultError(result);
+    currentUser = result.data.user;
+    syncPresentationSession(currentUser);
+    finish("Welcome back, " + currentUser.name + ".");
+  }
+  function finish(message) {
+    el.form.reset(); el.dlg.close(); render(); toast(message);
+  }
+  el.form.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    el.submit.disabled = true;
+    try {
+      if (mode === "register") await doRegister();
+      else await doLogin();
+    } catch (error) {
+      showError(error && error.message ? error.message : authProblemMessage());
+    } finally {
+      el.submit.disabled = false;
+    }
+  });
+  el.swap.addEventListener("click", function () { setMode(mode === "register" ? "login" : "register"); });
+  el.cancel.addEventListener("click", function () { el.dlg.close(); });
+  el.dlg.addEventListener("close", function () { el.form.reset(); });
+  document.querySelectorAll("[data-auth]").forEach(function (a) {
+    a.addEventListener("click", function (e) { e.preventDefault(); openDialog(a.getAttribute("data-auth")); });
+  });
+
+  /* ----- My Account (opens inside this page, so no separate file is needed) ----- */
+  function openAccount(e) {
+    if (e) e.preventDefault();
+    var u = getUser();
+    if (!u) { openDialog("login", "Please log in to view your account."); return; }
+    closeMenu(false);
+    $("ad-name").textContent = u.name;
+    $("ad-email").textContent = u.email;
+    $("ad-phone").textContent = u.phone;
+    $("ad-address").textContent = u.address;
+    var c = new Date(u.created);
+    $("ad-created").textContent = isNaN(c) ? "Not available" : c.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+    if (!el.accDlg.open) el.accDlg.showModal();
+  }
+  el.menuAccount.addEventListener("click", openAccount);
+  $("acc-close").addEventListener("click", function () { el.accDlg.close(); });
+
+  /* ----- account dropdown (click + keyboard) ----- */
+  function items() { return Array.prototype.slice.call(el.list.querySelectorAll('[role="menuitem"]')); }
+  function openMenu(focusFirst) {
+    el.list.classList.remove("hidden"); el.btn.setAttribute("aria-expanded", "true");
+    if (focusFirst) items()[0].focus();
+  }
+  function closeMenu(returnFocus) {
+    el.list.classList.add("hidden"); el.btn.setAttribute("aria-expanded", "false");
+    if (returnFocus) el.btn.focus();
+  }
+  el.btn.addEventListener("click", function () { el.list.classList.contains("hidden") ? openMenu(false) : closeMenu(false); });
+  el.btn.addEventListener("keydown", function (e) { if (e.key === "ArrowDown") { e.preventDefault(); openMenu(true); } });
+  el.list.addEventListener("keydown", function (e) {
+    var all = items(), i = all.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") { e.preventDefault(); all[(i + 1) % all.length].focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); all[(i - 1 + all.length) % all.length].focus(); }
+    else if (e.key === "Home") { e.preventDefault(); all[0].focus(); }
+    else if (e.key === "End") { e.preventDefault(); all[all.length - 1].focus(); }
+    else if (e.key === "Escape") { e.preventDefault(); closeMenu(true); }
+    else if (e.key === "Tab") closeMenu(false);
+  });
+  document.addEventListener("click", function (e) { if (!el.menu.contains(e.target)) closeMenu(false); });
+
+  /* ----- logout (the account remains in the database) ----- */
+  async function logout() {
+    try {
+      var result = await postAuth({ action: "logout" });
+      if (!result.ok) return toast(result.data.message || "Could not log out. Please try again.");
+    } catch (error) {
+      return toast(error && error.message ? error.message : authProblemMessage());
+    }
+    currentUser = null;
+    syncPresentationSession(null);
+    render(); toast("You have been logged out.");
+  }
+  el.logout.addEventListener("click", function () { closeMenu(false); logout(); });
+
+  /* ----- wishlist ----- */
+  function openWishlist(e) {
+    if (e) e.preventDefault();
+    if (!getUser()) { openDialog("login", "Please log in to use your wishlist."); return; }
+    closeMenu(false);
+    window.location.href = "wishlist.html";
+  }
+  el.wishBtn.addEventListener("click", openWishlist);
+  if (el.menuWish) el.menuWish.addEventListener("click", openWishlist);
+  el.grid.addEventListener("click", function (e) {
+    var b = e.target.closest('button[data-action="wish"]');
+    if (!b) return;
+    var u = getUser();
+    if (!u) { openDialog("login", "Please log in to save medicines to your wishlist."); return; }
+    var id = Number(b.getAttribute("data-id")), a = getWish(), i = a.indexOf(id);
+    if (i === -1) a.push(id); else a.splice(i, 1);   // an id is stored once: no duplicates
+    write(wishKey(u), a); render();
+    toast(i === -1 ? "Saved to your wishlist." : "Removed from your wishlist.");
+  });
+  new MutationObserver(refreshHearts).observe(el.grid, { childList: true });
+
+  /* ----- Restore the PHP session before handling login/logout links. ----- */
+  var q = new URLSearchParams(window.location.search);
+  setMode("login");
+  render();
+  (async function restoreSession() {
+    try {
+      var result = await postAuth({ action: "session" });
+      if (!result.ok) throw new Error(result.data.message || "Session check failed.");
+      currentUser = result.data.authenticated ? result.data.user : null;
+      syncPresentationSession(currentUser);
+      if (q.get("logout") === "1" && currentUser) await logout();
+      else render();
+      if (q.get("login") === "1" && !getUser()) openDialog("login", "Please log in to continue.");
+      if (q.has("logout") || q.has("login")) {
+        history.replaceState(null, "", window.location.pathname + window.location.hash);
+      }
+    } catch (error) {
+      showToast("Could not verify your account session. Please reload and try again.");
+    }
+  })();
+})();
+</script>
+<iframe
+  id="pt-chat-frame"
+  class="pt-chat-frame"
+  src="chatbot.html?embed=1"
+  title="PharmaTrack Assistant"
+  aria-label="PharmaTrack Assistant chat widget"
+></iframe>
+<script>
+(function () {
+  "use strict";
+  var frame = document.getElementById("pt-chat-frame");
+  function resizeFrame(isOpen) {
+    frame.classList.toggle("pt-chat-frame-open", isOpen);
+    frame.style.width = isOpen && window.innerWidth > 520 ?
+      Math.min(420, window.innerWidth - 40) + "px" : "";
+    frame.style.height = isOpen && window.innerWidth > 520 ?
+      Math.min(700, window.innerHeight - 40) + "px" : "";
+  }
+  window.addEventListener("message", function (event) {
+    var sameOrigin = event.origin === window.location.origin ||
+      (window.location.protocol === "file:" && event.origin === "null");
+    if (!sameOrigin || event.source !== frame.contentWindow ||
+        !event.data || event.data.type !== "pharmatrack-chat") return;
+    resizeFrame(event.data.open === true);
+  });
+  window.addEventListener("resize", function () {
+    resizeFrame(frame.classList.contains("pt-chat-frame-open"));
+  });
+})();
+</script>
+</body>
+</html>

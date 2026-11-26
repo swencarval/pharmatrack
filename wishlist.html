@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Wishlist | PharmaTrack</title>
+<style>
+:root{--green:#1f8a5b;--green-dark:#166b46;--green-100:#e3f4ec;--bg:#f6faf8;--ink:#17302a;--muted:#5b7068;--line:#dbe8e2;--r:16px}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Nunito Sans","Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6;min-height:100vh;display:flex;flex-direction:column}
+h1,h2,h3{font-family:"Fraunces",Georgia,serif;line-height:1.2;margin:0 0 .5rem}
+h1{font-size:clamp(1.8rem,4vw,2.4rem)}h2{font-size:1.25rem}h3{font-size:1.05rem}
+h1:focus{outline:none}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:3px solid #0b6b45;outline-offset:2px}
+.container{max-width:1160px;margin:0 auto;padding:0 1.25rem}
+.muted{color:var(--muted);margin:0}
+.hidden,[hidden]{display:none!important}
+svg.i{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* Header */
+.header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+.nav{display:flex;align-items:center;gap:1rem;min-height:68px}
+.logo{display:flex;align-items:center;gap:.5rem;font-weight:800;font-size:1.25rem;color:var(--green-dark)}
+.links{display:flex;align-items:center;gap:1.4rem;margin-left:auto;font-weight:600}
+.links>a:hover{color:var(--green)}
+.icon-btn{background:none;border:0;color:var(--ink);cursor:pointer;padding:.5rem;border-radius:10px;position:relative;display:grid;place-items:center}
+.icon-btn:hover{background:var(--green-100)}
+.burger{display:none;margin-left:auto}
+.badge{position:absolute;top:0;right:0;min-width:18px;height:18px;border-radius:9px;background:var(--green);color:#fff;font-size:.72rem;font-weight:700;display:grid;place-items:center;padding:0 4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;padding:.5rem 1.1rem;border-radius:999px;font:inherit;font-weight:700;cursor:pointer;border:2px solid var(--green);background:#fff;color:var(--green-dark);transition:background .15s,color .15s}
+.btn:hover{background:var(--green-100)}
+.btn-solid{background:var(--green);color:#fff}.btn-solid:hover{background:var(--green-dark);border-color:var(--green-dark)}
+.btn-ghost{border-color:transparent}
+.auth{display:flex;gap:.5rem}
+
+/* Account dropdown */
+.account{position:relative}
+.account-btn{padding:.4rem .9rem}
+.account-btn .caret{transition:transform .2s}
+.account-btn[aria-expanded="true"] .caret{transform:rotate(180deg)}
+.account-list{position:absolute;right:0;top:calc(100% + .4rem);min-width:230px;list-style:none;margin:0;padding:.4rem;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 28px rgba(23,48,42,.18);z-index:30;
+  opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .18s,transform .18s,visibility 0s .18s}
+.account-list.open{opacity:1;visibility:visible;transform:none;transition:opacity .18s,transform .18s}
+.account-list [role=menuitem]{display:flex;align-items:center;gap:.65rem;width:100%;text-align:left;padding:.6rem .8rem;border:0;background:none;font:inherit;font-weight:600;color:var(--ink);border-radius:10px;cursor:pointer}
+.account-list [role=menuitem]:hover,.account-list [role=menuitem]:focus{background:var(--green-100);outline:0}
+.account-list [role=menuitem]:focus-visible{outline:3px solid #0b6b45;outline-offset:-3px}
+.account-list [aria-current="page"]{background:var(--green-100);color:var(--green-dark)}
+.account-list .sep{border-top:1px solid var(--line);margin:.3rem 0 0;padding-top:.3rem}
+
+/* Page */
+main{flex:1;padding:2rem 0 3rem}
+.head-row{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:.75rem;margin-bottom:1.25rem}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1.25rem}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:1.25rem;box-shadow:0 4px 16px rgba(23,48,42,.06)}
+.med{display:flex;flex-direction:column;gap:.35rem}
+.med-img{height:120px;border-radius:12px;background:var(--green-100);color:var(--green);display:grid;place-items:center;margin-bottom:.5rem}
+.price{font-weight:800;font-size:1.2rem;margin:.2rem 0}.price small{font-weight:500;color:var(--muted);font-size:.75rem}
+.tag{align-self:flex-start;font-size:.75rem;background:#fff6dd;color:#6b5200;border:1px solid #f0dc9b;border-radius:999px;padding:.1rem .6rem}
+.actions{display:grid;gap:.5rem;margin-top:auto;padding-top:.8rem}
+.empty{text-align:center;padding:2.5rem 1rem;border:2px dashed var(--line);border-radius:var(--r);background:#fff}
+.empty .big{width:56px;height:56px;border-radius:50%;background:var(--green-100);color:var(--green);display:grid;place-items:center;margin:0 auto .8rem}
+.note{color:var(--muted);font-size:.9rem;margin:1.25rem 0 0}
+footer{background:#12362a;color:#d6e8df;padding:1.2rem 0;font-size:.88rem}
+footer p{margin:.2rem 0}
+.toast{position:fixed;left:50%;bottom:1.25rem;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:.7rem 1.2rem;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:980px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:820px){
+  .burger{display:grid}
+  .links{display:none;position:absolute;top:68px;left:0;right:0;flex-direction:column;align-items:stretch;gap:.2rem;background:#fff;padding:1rem 1.25rem;border-bottom:1px solid var(--line);box-shadow:0 12px 24px rgba(0,0,0,.08)}
+  .links.open{display:flex}
+  .links>a{padding:.6rem 0}
+  .auth .btn{flex:1}
+  .account{width:100%}.account-btn{width:100%}
+  .account-list{position:static;box-shadow:none;margin-top:.4rem;display:none;opacity:1;transform:none;visibility:visible}
+  .account-list.open{display:block}
+}
+@media (max-width:520px){.grid{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1 1 0 0 0 1 .8h8.8a1 1 0 0 0 1-.8L20 7H6"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.2C1.3 8.6 3.2 5 6.7 5c2 0 3.4 1.1 5.3 3 1.9-1.9 3.3-3 5.3-3 3.5 0 5.4 3.6 4.2 6.8C19.5 16.4 12 21 12 21z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9"/></symbol>
+    <symbol id="i-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-pill" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-35 12 12)"/><path d="m9.5 9.5 5 5"/></symbol>
+  </defs>
+</svg>
+
+<header class="header">
+  <div class="container nav">
+    <a href="home.html" class="logo" aria-label="PharmaTrack home">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1f8a5b"/><path d="M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z" fill="#fff"/></svg>
+      <span>PharmaTrack</span>
+    </a>
+    <button class="icon-btn burger" id="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="main-nav">
+      <svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-menu" id="menu-icon"/></svg>
+    </button>
+    <nav id="main-nav" class="links" aria-label="Main">
+      <a href="home.html">Home</a>
+      <a href="home.html#medicines">Medicines</a>
+      <a href="home.html#medicines">Search</a>
+
+      <div class="auth" id="guest-auth">
+        <a class="btn btn-ghost" href="home.html?login=1">Login</a>
+        <a class="btn btn-solid" href="home.html?login=1">Register</a>
+      </div>
+
+      <div class="account hidden" id="account-menu">
+        <button type="button" class="btn account-btn" id="account-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="account-list">
+          Hi, <span id="account-name"></span>
+          <svg class="i caret" width="16" height="16" aria-hidden="true"><use href="#i-caret"/></svg>
+        </button>
+        <ul class="account-list" id="account-list" role="menu" aria-label="Account">
+          <li role="none"><a role="menuitem" href="order.html#/account"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg>My Account</a></li>
+          <li role="none"><a role="menuitem" href="order.html#/orders"><svg class="i" aria-hidden="true"><use href="#i-box"/></svg>My Orders</a></li>
+          <li role="none"><a role="menuitem" href="wishlist.html" aria-current="page"><svg class="i" aria-hidden="true"><use href="#i-heart"/></svg>My Wishlist</a></li>
+          <li role="none"><a role="menuitem" href="order.html#/support"><svg class="i" aria-hidden="true"><use href="#i-help"/></svg>Customer Support</a></li>
+          <li role="none" class="sep"><button type="button" role="menuitem" id="logout-btn"><svg class="i" aria-hidden="true"><use href="#i-logout"/></svg>Logout</button></li>
+        </ul>
+      </div>
+    </nav>
+    <a class="icon-btn" href="wishlist.html" aria-label="Wishlist" id="wish-link" aria-current="page">
+      <svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-heart"/></svg>
+      <span class="badge" id="wish-count" aria-hidden="true">0</span>
+    </a>
+    <a class="icon-btn" id="cart-btn" href="home.html?cart=open" aria-label="Cart, 0 items">
+      <svg class="i" width="22" height="22" aria-hidden="true"><use href="#i-cart"/></svg>
+      <span class="badge" id="cart-count" aria-hidden="true">0</span>
+    </a>
+  </div>
+</header>
+
+<main>
+  <div class="container">
+    <!-- Logged out -->
+    <section id="gate" hidden aria-labelledby="gate-h">
+      <div class="empty">
+        <div class="big" aria-hidden="true"><svg class="i" width="26" height="26"><use href="#i-user"/></svg></div>
+        <h1 id="gate-h" tabindex="-1">Please log in</h1>
+        <p class="muted">Log in to see the medicines you saved to your wishlist.</p>
+        <p style="margin:1rem 0 0"><a class="btn btn-solid" href="home.html?login=1">Log in</a></p>
+      </div>
+    </section>
+
+    <!-- Logged in -->
+    <section id="list-view" hidden aria-labelledby="wish-h">
+      <div class="head-row">
+        <div>
+          <h1 id="wish-h" tabindex="-1">My Wishlist</h1>
+          <p class="muted" id="wish-sub"></p>
+        </div>
+        <a class="btn" href="home.html#medicines">Continue shopping</a>
+      </div>
+
+      <div class="grid" id="wish-grid"></div>
+
+      <div class="empty hidden" id="wish-empty">
+        <div class="big" aria-hidden="true"><svg class="i" width="26" height="26"><use href="#i-heart"/></svg></div>
+        <h2>Your wishlist is empty</h2>
+        <p class="muted">Tap the heart on a medicine to save it here for later.</p>
+        <p style="margin:1rem 0 0"><a class="btn btn-solid" href="home.html#medicines">Continue shopping</a></p>
+      </div>
+
+      <p class="note">Names, categories and prices are sample demonstration data, and availability is not verified. Your saved list is kept in this browser only.</p>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="container">
+    <p>Medicine availability and prices must be verified before purchase. Always consult a qualified healthcare professional or pharmacist.</p>
+    <p>&copy; <span id="year"></span> PharmaTrack. All rights reserved.</p>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* Same sample medicines (and ids) as the home page. Only ids are saved in the wishlist;
+     details are looked up here, so nothing is copied into the saved list. */
+  var MEDICINES = [
+    { id: 1, name: "Paracetamol 500 mg", category: "Pain & Fever", price: 25 },
+    { id: 2, name: "Cetirizine 10 mg", category: "Allergy", price: 40 },
+    { id: 3, name: "Vitamin C Tablets", category: "Supplements", price: 120 },
+    { id: 4, name: "ORS Sachet", category: "Hydration", price: 20 },
+    { id: 5, name: "Ibuprofen 400 mg", category: "Pain & Fever", price: 35 },
+    { id: 6, name: "Antacid Chewable Tablets", category: "Digestive Care", price: 60 },
+    { id: 7, name: "Multivitamin Tablets", category: "Supplements", price: 180 },
+    { id: 8, name: "Antiseptic Solution", category: "First Aid", price: 85 }
+  ];
+
+  /* Simulated login shared with the homepage and order page; not real authentication. */
+  var ACC_KEY = "pt_demo_accounts", SESSION_KEY = "pt_demo_session", SAMPLE_KEY = "pt_demo_sample";
+  function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* blocked */ } }
+  function drop(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+  function getUser() {
+    var p = read(SESSION_KEY), all = read(ACC_KEY);
+    if (p && all && all[p]) return { name: all[p].name, key: p };
+    if (read(SAMPLE_KEY) === true) return { name: "Rahul Sharma", key: "sample" };
+    return null;
+  }
+  function wishKey(u) { return "pt_wishlist:" + u.key; }
+  function getWish(u) {
+    var a = read(wishKey(u));
+    if (a === null && u.key === "sample") { a = [1, 3, 4]; write(wishKey(u), a); }   // sample customer starts with 3 saved items
+    return Array.isArray(a) ? a : [];
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+  function h(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  var money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  var CART_KEY = "pharmatrack_cart_v1", MAX_QTY = 10, toastTimer = null;
+  function toast(m) {
+    var t = $("toast");
+    t.textContent = m; t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2600);
+  }
+
+  function readCart() {
+    try {
+      var data = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
+      if (!Array.isArray(data)) throw new Error("Cart data is not a list.");
+      var cart = [];
+      data.forEach(function (line) {
+        var id = Number(line && line.id), qty = Math.floor(Number(line && line.qty));
+        if (MEDICINES.some(function (m) { return m.id === id; }) && qty > 0) {
+          var existing = cart.filter(function (item) { return item.id === id; })[0];
+          if (existing) existing.qty = Math.min(MAX_QTY, existing.qty + qty);
+          else cart.push({ id: id, qty: Math.min(MAX_QTY, qty) });
+        }
+      });
+      return cart;
+    } catch (e) {
+      return null;
+    }
+  }
+  function renderCartBadge() {
+    var cart = readCart();
+    if (!cart) return;
+    var count = cart.reduce(function (sum, line) { return sum + line.qty; }, 0);
+    $("cart-count").textContent = count;
+    $("cart-btn").setAttribute("aria-label", "Cart, " + count + (count === 1 ? " item" : " items"));
+  }
+  function addToCart(medicine) {
+    var cart = readCart();
+    if (!cart) { toast("Could not read your cart. Check browser storage and reload the page."); return; }
+    var line = cart.filter(function (item) { return item.id === medicine.id; })[0];
+    if (line && line.qty >= MAX_QTY) { toast("Maximum " + MAX_QTY + " of " + medicine.name + " per order."); return; }
+    if (line) line.qty += 1;
+    else cart.push({ id: medicine.id, qty: 1 });
+    try {
+      localStorage.setItem(CART_KEY, JSON.stringify(cart));
+    } catch (e) {
+      toast("Could not save your cart. Allow site storage and try again.");
+      return;
+    }
+    renderCartBadge();
+    toast(medicine.name + " added to cart (demo).");
+  }
+
+  /* ---------- Render ---------- */
+  function render(focusHeading) {
+    var u = getUser();
+    $("guest-auth").classList.toggle("hidden", !!u);
+    $("account-menu").classList.toggle("hidden", !u);
+    $("gate").hidden = !!u;
+    $("list-view").hidden = !u;
+    if (!u) {
+      closeMenu(false);
+      $("wish-count").textContent = "0";
+      document.title = "Log in | PharmaTrack";
+      return;
+    }
+    document.title = "My Wishlist | PharmaTrack";
+    $("account-name").textContent = u.name.split(" ")[0];
+
+    var ids = getWish(u);
+    var meds = ids.map(function (id) { return MEDICINES.filter(function (m) { return m.id === id; })[0]; }).filter(Boolean);
+    $("wish-count").textContent = meds.length;
+    $("wish-link").setAttribute("aria-label", "Wishlist, " + meds.length + " items");
+    $("wish-sub").textContent = meds.length === 0 ? "Nothing saved yet."
+      : meds.length + (meds.length === 1 ? " medicine saved" : " medicines saved");
+    $("wish-empty").classList.toggle("hidden", meds.length > 0);
+
+    var grid = $("wish-grid");
+    grid.textContent = "";
+    meds.forEach(function (m) {
+      var card = h("article", "card med");
+      var img = h("div", "med-img");
+      img.setAttribute("role", "img");
+      img.setAttribute("aria-label", "Placeholder image for " + m.name);
+      img.innerHTML = '<svg class="i" width="44" height="44" aria-hidden="true"><use href="#i-pill"/></svg>';
+      card.appendChild(img);
+      card.appendChild(h("h3", null, m.name));
+      card.appendChild(h("p", "muted", m.category));
+      var price = h("p", "price", money.format(m.price) + " ");
+      price.appendChild(h("small", null, "sample price"));
+      card.appendChild(price);
+      card.appendChild(h("span", "tag", "Demo data \u00b7 availability not real"));
+      var act = h("div", "actions");
+      var add = h("button", "btn btn-solid", "Add to Cart");
+      add.type = "button";
+      add.addEventListener("click", function () {
+        addToCart(m);
+      });
+      var rem = h("button", "btn", "Remove from Wishlist");
+      rem.type = "button";
+      rem.setAttribute("aria-label", "Remove " + m.name + " from wishlist");
+      rem.addEventListener("click", function () {
+        var cur = getWish(u).filter(function (id) { return id !== m.id; });
+        write(wishKey(u), cur);
+        render(true);
+        toast(m.name + " removed from your wishlist.");
+      });
+      act.appendChild(add); act.appendChild(rem);
+      card.appendChild(act);
+      grid.appendChild(card);
+    });
+    if (focusHeading) $("wish-h").focus({ preventScroll: true });
+  }
+
+  /* ---------- Account dropdown ---------- */
+  var btn = $("account-btn"), list = $("account-list"), wrap = $("account-menu");
+  function items() { return Array.prototype.slice.call(list.querySelectorAll('[role="menuitem"]')); }
+  function openMenu(focusFirst) {
+    list.classList.add("open"); btn.setAttribute("aria-expanded", "true");
+    if (focusFirst) items()[0].focus();
+  }
+  function closeMenu(returnFocus) {
+    list.classList.remove("open"); btn.setAttribute("aria-expanded", "false");
+    if (returnFocus) btn.focus();
+  }
+  btn.addEventListener("click", function () { list.classList.contains("open") ? closeMenu(false) : openMenu(false); });
+  btn.addEventListener("keydown", function (e) { if (e.key === "ArrowDown") { e.preventDefault(); openMenu(true); } });
+  list.addEventListener("keydown", function (e) {
+    var all = items(), i = all.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") { e.preventDefault(); all[(i + 1) % all.length].focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); all[(i - 1 + all.length) % all.length].focus(); }
+    else if (e.key === "Home") { e.preventDefault(); all[0].focus(); }
+    else if (e.key === "End") { e.preventDefault(); all[all.length - 1].focus(); }
+    else if (e.key === "Escape") { e.preventDefault(); closeMenu(true); }
+    else if (e.key === "Tab") closeMenu(false);
+  });
+  document.addEventListener("click", function (e) { if (!wrap.contains(e.target)) closeMenu(false); });
+
+  /* ---------- Mobile menu ---------- */
+  var nav = $("main-nav"), toggle = $("menu-toggle"), icon = $("menu-icon");
+  function setMobileMenu(open) {
+    nav.classList.toggle("open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    icon.setAttribute("href", open ? "#i-close" : "#i-menu");
+  }
+  toggle.addEventListener("click", function () { setMobileMenu(!nav.classList.contains("open")); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") setMobileMenu(false); });
+
+  /* ---------- Other controls ---------- */
+  $("logout-btn").addEventListener("click", function () {
+    closeMenu(false); setMobileMenu(false);
+    drop(SESSION_KEY); drop(SAMPLE_KEY);
+    render(false);
+    toast("You have been logged out.");
+  });
+  window.addEventListener("storage", function (e) {
+    if (e.key === CART_KEY) renderCartBadge();
+    render(false);
+  });
+
+  $("year").textContent = new Date().getFullYear();
+  renderCartBadge();
+  render(false);
+})();
+</script>
+</body>
+</html>
