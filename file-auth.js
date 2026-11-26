@@ -1,5 +1,6 @@
 (function () {
   "use strict";
+  var authEndpoint = new URL("auth.php", document.currentScript.src).href;
 
   function redirectToPhpBackend() {
     var filePath = decodeURIComponent(window.location.pathname).replace(/\\/g, "/");
@@ -18,7 +19,7 @@
       throw new Error("Opening the page as a file cannot access the PHP database. Start Apache in XAMPP and open the page through the local web server.");
     }
 
-    var response = await fetch("../auth.php", {
+    var response = await fetch(authEndpoint, {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },

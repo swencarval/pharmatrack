@@ -223,8 +223,8 @@ a{color:inherit;text-decoration:none}
         <button type="button" class="btn btn-outline account-btn" id="account-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="account-list">Hi, <span id="account-name"></span> <span aria-hidden="true">&#9662;</span></button>
         <ul class="account-list hidden" id="account-list" role="menu" aria-label="Account">
           <li role="none"><a role="menuitem" href="account.html" id="menu-account">My Account</a></li>
-          <li role="none"><a role="menuitem" href="order.html#/orders">My Orders</a></li>
-          <li role="none"><a role="menuitem" href="order.html#/support">Customer Support</a></li>
+          <li role="none"><a role="menuitem" href="public/order.html#/orders">My Orders</a></li>
+          <li role="none"><a role="menuitem" href="public/order.html#/support">Customer Support</a></li>
           <li role="none"><button role="menuitem" type="button" id="logout-btn">Logout</button></li>
         </ul>
       </div>
@@ -480,14 +480,14 @@ a{color:inherit;text-decoration:none}
   /* Sample data (demonstration only, NOT real stock).
      Later: replace with fetch("api/medicines.php?q=...") backed by MySQL. */
   var SAMPLE_MEDICINES = [
-    { id: 1, name: "Paracetamol 500 mg", category: "Pain & Fever", price: 25, details: "medicine%20details/paracetamol.html" },
-    { id: 2, name: "Cetirizine 10 mg", category: "Allergy", price: 40, details: "medicine%20details/cetirizine.html" },
-    { id: 3, name: "Vitamin C Tablets", category: "Supplements", price: 120, details: "medicine%20details/vitamin-c.html" },
-    { id: 4, name: "ORS Sachet", category: "Hydration", price: 20, details: "medicine%20details/ors.html" },
-    { id: 5, name: "Ibuprofen 400 mg", category: "Pain & Fever", price: 35, details: "medicine%20details/ibuprofen.html" },
-    { id: 6, name: "Antacid Chewable Tablets", category: "Digestive Care", price: 60, details: "medicine%20details/antacid.html" },
-    { id: 7, name: "Multivitamin Tablets", category: "Supplements", price: 180, details: "medicine%20details/multivitamin.html" },
-    { id: 8, name: "Antiseptic Solution", category: "First Aid", price: 85, details: "medicine%20details/antiseptic.html" }
+    { id: 1, name: "Paracetamol 500 mg", category: "Pain & Fever", price: 25, details: "public/medicine%20details/paracetamol.html" },
+    { id: 2, name: "Cetirizine 10 mg", category: "Allergy", price: 40, details: "public/medicine%20details/cetirizine.html" },
+    { id: 3, name: "Vitamin C Tablets", category: "Supplements", price: 120, details: "public/medicine%20details/vitamin-c.html" },
+    { id: 4, name: "ORS Sachet", category: "Hydration", price: 20, details: "public/medicine%20details/ors.html" },
+    { id: 5, name: "Ibuprofen 400 mg", category: "Pain & Fever", price: 35, details: "public/medicine%20details/ibuprofen.html" },
+    { id: 6, name: "Antacid Chewable Tablets", category: "Digestive Care", price: 60, details: "public/medicine%20details/antacid.html" },
+    { id: 7, name: "Multivitamin Tablets", category: "Supplements", price: 180, details: "public/medicine%20details/multivitamin.html" },
+    { id: 8, name: "Antiseptic Solution", category: "First Aid", price: 85, details: "public/medicine%20details/antiseptic.html" }
   ];
 
   var CART_KEY = "pharmatrack_cart_v1";
@@ -1298,7 +1298,7 @@ a{color:inherit;text-decoration:none}
   }
 
   function openFullMap() {
-    window.open("map.html?d=" + encodeURIComponent(el.dist.value), "_blank");
+    window.open("public/map.html?d=" + encodeURIComponent(el.dist.value), "_blank");
   }
 
   function startDemo() {
@@ -1316,7 +1316,7 @@ a{color:inherit;text-decoration:none}
     var wrap = el.mapDiv.parentNode;
     wrap.appendChild(h("div", "demo-badge", "Demo map \u00b7 fictional stores"));
     var full = h("a", "btn btn-outline demo-open", "Open full map \u2197");
-    full.href = "map.html"; full.target = "_blank";
+    full.href = "public/map.html"; full.target = "_blank";
     full.addEventListener("click", function (e) { e.preventDefault(); openFullMap(); });
     wrap.appendChild(full);
     var zoom = h("div", "demo-zoom");
@@ -1593,7 +1593,7 @@ a{color:inherit;text-decoration:none}
     if (e) e.preventDefault();
     if (!getUser()) { openDialog("login", "Please log in to use your wishlist."); return; }
     closeMenu(false);
-    window.location.href = "wishlist.html";
+    window.location.href = "public/wishlist.html";
   }
   el.wishBtn.addEventListener("click", openWishlist);
   if (el.menuWish) el.menuWish.addEventListener("click", openWishlist);
@@ -1634,7 +1634,7 @@ a{color:inherit;text-decoration:none}
 <iframe
   id="pt-chat-frame"
   class="pt-chat-frame"
-  src="chatbot.html?embed=1"
+  src="public/chatbot.html?embed=1"
   title="PharmaTrack Assistant"
   aria-label="PharmaTrack Assistant chat widget"
 ></iframe>
