@@ -82,6 +82,73 @@ if ($action === 'session') {
     }
 }
 
+if ($action === 'support-list') {
+    if (!isset($_SESSION['user_id'])) {
+        respond(401, ['message' => 'Please log in to view your support queries.']);
+    }
+    try {
+        require __DIR__ . '/db.php';
+        $query = $pdo->prepare(
+            'SELECT ticket_id, subject, message, status, admin_reply, created_at, updated_at
+             FROM support_tickets
+             WHERE user_id = :user_id
+             ORDER BY created_at DESC'
+        );
+        $query->execute(['user_id' => $_SESSION['user_id']]);
+        respond(200, ['tickets' => $query->fetchAll()]);
+    } catch (PDOException $exception) {
+        error_log('PharmaTrack customer support list database error: ' . $exception->getMessage());
+        respond(500, ['message' => 'Your support queries are unavailable. Please try again later.']);
+    } catch (Throwable $exception) {
+        error_log('PharmaTrack customer support list error: ' . $exception->getMessage());
+        respond(500, ['message' => 'Your support queries are unavailable. Please try again later.']);
+    }
+}
+
+if ($action === 'support-submit') {
+    if (!isset($_SESSION['user_id'])) {
+        respond(401, ['message' => 'Please log in before sending a support query.']);
+    }
+    $subject = isset($input['subject']) && is_string($input['subject']) ? trim($input['subject']) : '';
+    $message = isset($input['message']) && is_string($input['message']) ? trim($input['message']) : '';
+    if (strlen($subject) < 3 || strlen($subject) > 150) {
+        respond(422, ['message' => 'Subject must be between 3 and 150 characters.']);
+    }
+    if (strlen($message) < 10 || strlen($message) > 5000) {
+        respond(422, ['message' => 'Message must be between 10 and 5000 characters.']);
+    }
+    try {
+        require __DIR__ . '/db.php';
+        $userQuery = $pdo->prepare(
+            'SELECT user_id FROM users WHERE user_id = :user_id AND account_status = \'active\' LIMIT 1'
+        );
+        $userQuery->execute(['user_id' => $_SESSION['user_id']]);
+        $user = $userQuery->fetch();
+        if (!$user) {
+            unset($_SESSION['user_id'], $_SESSION['user_name'], $_SESSION['user_phone']);
+            respond(403, ['message' => 'Please log in with an active customer account.']);
+        }
+        $insert = $pdo->prepare(
+            'INSERT INTO support_tickets (user_id, subject, message) VALUES (:user_id, :subject, :message)'
+        );
+        $insert->execute([
+            'user_id' => (int)$user['user_id'],
+            'subject' => $subject,
+            'message' => $message,
+        ]);
+        respond(201, [
+            'message' => 'Your support query was sent.',
+            'ticket_id' => (int)$pdo->lastInsertId(),
+        ]);
+    } catch (PDOException $exception) {
+        error_log('PharmaTrack support submission database error: ' . $exception->getMessage());
+        respond(500, ['message' => 'Customer support is unavailable. Please try again later.']);
+    } catch (Throwable $exception) {
+        error_log('PharmaTrack support submission error: ' . $exception->getMessage());
+        respond(500, ['message' => 'Customer support is unavailable. Please try again later.']);
+    }
+}
+
 if (!preg_match('/^[6-9][0-9]{9}$/', $phone)) {
     respond(422, ['field' => 'phone', 'message' => 'Enter a valid 10-digit mobile number.']);
 }

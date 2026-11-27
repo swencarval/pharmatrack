@@ -105,6 +105,268 @@ if (!is_array($input)) {
 
 $action = isset($input['action']) && is_string($input['action']) ? $input['action'] : '';
 
+if (in_array($action, ['medicine-list', 'pharmacy-inventory', 'medicine-save', 'medicine-delete'], true)) {
+    try {
+        require __DIR__ . '/../db.php';
+
+        if ($action === 'medicine-list') {
+            if (!isset($_SESSION['admin_id'])) {
+                respond(403, ['message' => 'Admin sign-in is required.']);
+            }
+            $adminQuery = $pdo->prepare(
+                'SELECT admin_id FROM admins WHERE admin_id = :admin_id AND is_active = 1 LIMIT 1'
+            );
+            $adminQuery->execute(['admin_id' => $_SESSION['admin_id']]);
+            if (!$adminQuery->fetch()) {
+                respond(403, ['message' => 'Admin sign-in is required.']);
+            }
+
+            $query = $pdo->query(
+                'SELECT m.medicine_id, m.medicine_name AS name, m.category, m.description, m.image,
+                        m.manufacturer, m.dosage_form, m.strength, m.requires_prescription,
+                        pm.pharmacy_id, pm.price, pm.quantity AS stock, p.name AS pharmacy_name
+                 FROM medicines m
+                 JOIN pharmacy_medicines pm ON pm.medicine_id = m.medicine_id
+                 JOIN pharmacies p ON p.pharmacy_id = pm.pharmacy_id
+                 WHERE m.is_active = 1
+                 ORDER BY m.medicine_name, p.name'
+            );
+            respond(200, ['medicines' => $query->fetchAll()]);
+        }
+
+        if ($action === 'pharmacy-inventory') {
+            if (!isset($_SESSION['pharmacy_id'])) {
+                respond(403, ['message' => 'Sign in with an approved pharmacy account first.']);
+            }
+            $pharmacyQuery = $pdo->prepare(
+                'SELECT pharmacy_id FROM pharmacies WHERE pharmacy_id = :pharmacy_id AND status = \'active\' LIMIT 1'
+            );
+            $pharmacyQuery->execute(['pharmacy_id' => $_SESSION['pharmacy_id']]);
+            $pharmacy = $pharmacyQuery->fetch();
+            if (!$pharmacy) {
+                unset($_SESSION['pharmacy_id'], $_SESSION['pharmacy_name']);
+                respond(403, ['message' => 'This pharmacy account is inactive.']);
+            }
+            $inventoryQuery = $pdo->prepare(
+                'SELECT m.medicine_id, m.medicine_name AS name, m.category, m.description, m.image,
+                        m.manufacturer, m.dosage_form, m.strength, m.requires_prescription,
+                        pm.pharmacy_id, pm.price, pm.quantity AS stock
+                 FROM medicines m
+                 JOIN pharmacy_medicines pm ON pm.medicine_id = m.medicine_id
+                 WHERE pm.pharmacy_id = :pharmacy_id AND m.is_active = 1
+                 ORDER BY m.medicine_name'
+            );
+            $inventoryQuery->execute(['pharmacy_id' => $pharmacy['pharmacy_id']]);
+            respond(200, ['medicines' => $inventoryQuery->fetchAll()]);
+        }
+
+        $isAdmin = false;
+        if (isset($_SESSION['admin_id'])) {
+            $adminQuery = $pdo->prepare(
+                'SELECT admin_id FROM admins WHERE admin_id = :admin_id AND is_active = 1 LIMIT 1'
+            );
+            $adminQuery->execute(['admin_id' => $_SESSION['admin_id']]);
+            $isAdmin = (bool)$adminQuery->fetch();
+        }
+
+        $pharmacyId = null;
+        if ($isAdmin) {
+            $pharmacyId = filter_var($input['pharmacy_id'] ?? null, FILTER_VALIDATE_INT);
+        } elseif (isset($_SESSION['pharmacy_id'])) {
+            $pharmacyQuery = $pdo->prepare(
+                'SELECT pharmacy_id FROM pharmacies WHERE pharmacy_id = :pharmacy_id AND status = \'active\' LIMIT 1'
+            );
+            $pharmacyQuery->execute(['pharmacy_id' => $_SESSION['pharmacy_id']]);
+            $pharmacy = $pharmacyQuery->fetch();
+            if ($pharmacy) {
+                $pharmacyId = (int)$pharmacy['pharmacy_id'];
+            }
+        }
+        if (!$pharmacyId) {
+            respond(403, ['message' => 'Sign in with an active admin or pharmacy account first.']);
+        }
+
+        if ($action === 'medicine-delete') {
+            $medicineId = filter_var($input['medicine_id'] ?? null, FILTER_VALIDATE_INT);
+            if (!$medicineId) {
+                respond(422, ['message' => 'Choose a valid medicine.']);
+            }
+            $delete = $pdo->prepare(
+                'DELETE FROM pharmacy_medicines WHERE medicine_id = :medicine_id AND pharmacy_id = :pharmacy_id'
+            );
+            $delete->execute(['medicine_id' => $medicineId, 'pharmacy_id' => $pharmacyId]);
+            if ($delete->rowCount() !== 1) {
+                respond(404, ['message' => 'Medicine not found in this pharmacy inventory.']);
+            }
+            $retire = $pdo->prepare(
+                'UPDATE medicines SET is_active = 0
+                 WHERE medicine_id = :medicine_id
+                   AND NOT EXISTS (
+                       SELECT 1 FROM pharmacy_medicines WHERE medicine_id = :inventory_medicine_id
+                   )'
+            );
+            $retire->execute(['medicine_id' => $medicineId, 'inventory_medicine_id' => $medicineId]);
+            respond(200, ['message' => 'Medicine removed from this pharmacy inventory.']);
+        }
+
+        $medicineId = filter_var($input['medicine_id'] ?? null, FILTER_VALIDATE_INT);
+        $name = isset($input['name']) && is_string($input['name']) ? trim($input['name']) : '';
+        $category = isset($input['category']) && is_string($input['category']) ? trim($input['category']) : '';
+        $description = isset($input['description']) && is_string($input['description']) ? trim($input['description']) : '';
+        $manufacturer = isset($input['manufacturer']) && is_string($input['manufacturer']) ? trim($input['manufacturer']) : '';
+        $dosageForm = isset($input['dosage_form']) && is_string($input['dosage_form']) ? trim($input['dosage_form']) : '';
+        $strength = isset($input['strength']) && is_string($input['strength']) ? trim($input['strength']) : '';
+        $image = isset($input['image']) && is_string($input['image']) ? trim($input['image']) : '';
+        $price = filter_var($input['price'] ?? null, FILTER_VALIDATE_FLOAT);
+        $stock = filter_var($input['stock'] ?? null, FILTER_VALIDATE_INT);
+        $requiresPrescription = filter_var($input['requires_prescription'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $isUpdate = (bool)$medicineId;
+        $sourcePharmacyId = $isAdmin && $isUpdate
+            ? filter_var($input['source_pharmacy_id'] ?? null, FILTER_VALIDATE_INT)
+            : $pharmacyId;
+
+        if ($name === '' || strlen($name) > 150) {
+            respond(422, ['field' => 'name', 'message' => 'Medicine name is required and must be 150 characters or fewer.']);
+        }
+        if ($category === '' || strlen($category) > 100) {
+            respond(422, ['field' => 'category', 'message' => 'Enter a category (100 characters or fewer).']);
+        }
+        if ($manufacturer === '' || strlen($manufacturer) > 150) {
+            respond(422, ['field' => 'manufacturer', 'message' => 'Manufacturer is required and must be 150 characters or fewer.']);
+        }
+        if ($dosageForm === '' || strlen($dosageForm) > 50) {
+            respond(422, ['field' => 'dosage_form', 'message' => 'Dosage form is required and must be 50 characters or fewer.']);
+        }
+        if ($strength === '' || strlen($strength) > 50) {
+            respond(422, ['field' => 'strength', 'message' => 'Strength is required and must be 50 characters or fewer.']);
+        }
+        if (strlen($image) > 255) {
+            respond(422, ['field' => 'image', 'message' => 'Image path must be 255 characters or fewer.']);
+        }
+        if (strlen($description) > 65535) {
+            respond(422, ['field' => 'description', 'message' => 'Description is too long.']);
+        }
+        if ($price === false || $price <= 0 || $price > 99999999.99) {
+            respond(422, ['field' => 'price', 'message' => 'Enter a valid price greater than zero.']);
+        }
+        if ($stock === false || $stock < 0) {
+            respond(422, ['field' => 'stock', 'message' => 'Stock must be a whole number of zero or more.']);
+        }
+        $stockStatus = $stock === 0 ? 'out_of_stock' : ($stock <= 10 ? 'low_stock' : 'in_stock');
+
+        $pdo->beginTransaction();
+        if ($medicineId) {
+            $existingInventory = $pdo->prepare(
+                'SELECT medicine_id FROM pharmacy_medicines
+                 WHERE medicine_id = :medicine_id AND pharmacy_id = :pharmacy_id LIMIT 1'
+            );
+            $existingInventory->execute(['medicine_id' => $medicineId, 'pharmacy_id' => $sourcePharmacyId]);
+            if (!$existingInventory->fetch()) {
+                $pdo->rollBack();
+                respond(404, ['message' => 'Medicine not found in this pharmacy inventory.']);
+            }
+            $updateMedicine = $pdo->prepare(
+                'UPDATE medicines
+                 SET medicine_name = :name, category = :category, description = :description,
+                     manufacturer = :manufacturer, dosage_form = :dosage_form, strength = :strength, image = :image,
+                     requires_prescription = :requires_prescription, is_active = 1
+                 WHERE medicine_id = :medicine_id'
+            );
+            $updateMedicine->execute([
+                'name' => $name, 'category' => $category, 'description' => $description ?: null,
+                'manufacturer' => $manufacturer, 'dosage_form' => $dosageForm, 'strength' => $strength,
+                'image' => $image ?: null,
+                'requires_prescription' => $requiresPrescription ? 1 : 0, 'medicine_id' => $medicineId,
+            ]);
+        } else {
+            $findMedicine = $pdo->prepare(
+                'SELECT medicine_id FROM medicines
+                 WHERE BINARY LOWER(TRIM(medicine_name)) = BINARY LOWER(TRIM(:name))
+                   AND BINARY LOWER(TRIM(strength)) = BINARY LOWER(TRIM(:strength))
+                   AND BINARY LOWER(TRIM(dosage_form)) = BINARY LOWER(TRIM(:dosage_form))
+                   AND BINARY LOWER(TRIM(manufacturer)) = BINARY LOWER(TRIM(:manufacturer))
+                   AND is_active = 1
+                 ORDER BY medicine_id LIMIT 1'
+            );
+            $findMedicine->execute([
+                'name' => $name, 'strength' => $strength,
+                'dosage_form' => $dosageForm, 'manufacturer' => $manufacturer,
+            ]);
+            $existingMedicine = $findMedicine->fetch();
+            if ($existingMedicine) {
+                $medicineId = (int)$existingMedicine['medicine_id'];
+                $existingInventory = $pdo->prepare(
+                    'SELECT medicine_id FROM pharmacy_medicines
+                     WHERE medicine_id = :medicine_id AND pharmacy_id = :pharmacy_id LIMIT 1'
+                );
+                $existingInventory->execute(['medicine_id' => $medicineId, 'pharmacy_id' => $pharmacyId]);
+                if ($existingInventory->fetch()) {
+                    $pdo->rollBack();
+                    respond(409, ['field' => 'name', 'message' => 'Your pharmacy already stocks this medicine. Edit its stock instead.']);
+                }
+                $updateMedicine = $pdo->prepare(
+                    'UPDATE medicines
+                     SET category = :category, description = :description, manufacturer = :manufacturer,
+                         dosage_form = :dosage_form, image = :image,
+                         requires_prescription = :requires_prescription
+                     WHERE medicine_id = :medicine_id'
+                );
+                $updateMedicine->execute([
+                    'category' => $category, 'description' => $description ?: null,
+                    'manufacturer' => $manufacturer, 'dosage_form' => $dosageForm, 'image' => $image ?: null,
+                    'requires_prescription' => $requiresPrescription ? 1 : 0, 'medicine_id' => $medicineId,
+                ]);
+            } else {
+                $insertMedicine = $pdo->prepare(
+                    'INSERT INTO medicines
+                        (medicine_name, category, description, manufacturer, dosage_form, strength, image, requires_prescription)
+                     VALUES
+                        (:name, :category, :description, :manufacturer, :dosage_form, :strength, :image, :requires_prescription)'
+                );
+                $insertMedicine->execute([
+                    'name' => $name, 'category' => $category, 'description' => $description ?: null,
+                    'manufacturer' => $manufacturer, 'dosage_form' => $dosageForm, 'strength' => $strength,
+                    'image' => $image ?: null,
+                    'requires_prescription' => $requiresPrescription ? 1 : 0,
+                ]);
+                $medicineId = (int)$pdo->lastInsertId();
+            }
+        }
+
+        $saveInventory = $pdo->prepare(
+            'INSERT INTO pharmacy_medicines (pharmacy_id, medicine_id, price, quantity, stock_status)
+             VALUES (:pharmacy_id, :medicine_id, :price, :quantity, :stock_status)
+             ON DUPLICATE KEY UPDATE price = VALUES(price), quantity = VALUES(quantity), stock_status = VALUES(stock_status)'
+        );
+        $saveInventory->execute([
+            'pharmacy_id' => $pharmacyId, 'medicine_id' => $medicineId,
+            'price' => $price, 'quantity' => $stock, 'stock_status' => $stockStatus,
+        ]);
+        if ($isUpdate && $sourcePharmacyId !== $pharmacyId) {
+            $removeSourceInventory = $pdo->prepare(
+                'DELETE FROM pharmacy_medicines WHERE medicine_id = :medicine_id AND pharmacy_id = :pharmacy_id'
+            );
+            $removeSourceInventory->execute(['medicine_id' => $medicineId, 'pharmacy_id' => $sourcePharmacyId]);
+        }
+        $pdo->commit();
+        respond($isUpdate ? 200 : 201, [
+            'message' => $isUpdate ? 'Medicine and stock updated.' : 'Medicine added to pharmacy inventory.',
+        ]);
+    } catch (PDOException $exception) {
+        if (isset($pdo) && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('PharmaTrack medicine inventory database error: ' . $exception->getMessage());
+        respond(500, ['message' => 'Medicine inventory is unavailable. Import medicines.sql and pharmacy_medicines.sql, then try again.']);
+    } catch (Throwable $exception) {
+        if (isset($pdo) && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('PharmaTrack medicine inventory error: ' . $exception->getMessage());
+        respond(500, ['message' => 'Medicine inventory is unavailable. Please try again later.']);
+    }
+}
+
 if ($action === 'session') {
     try {
         require __DIR__ . '/../db.php';
@@ -178,13 +440,14 @@ if (in_array($action, ['pharmacy-admin-list', 'pharmacy-admin-save', 'pharmacy-a
 
         if ($action === 'pharmacy-admin-list') {
             pharmacyCredentialKey();
-            $hasMedicinesTable = (int)$pdo->query(
+            $hasInventoryTable = (int)$pdo->query(
                 'SELECT COUNT(*) FROM information_schema.tables
-                 WHERE table_schema = DATABASE() AND table_name = \'medicines\''
+                 WHERE table_schema = DATABASE() AND table_name = \'pharmacy_medicines\''
             )->fetchColumn() > 0;
-            $medicineCount = $hasMedicinesTable
-                ? '(SELECT COUNT(*) FROM medicines m
-                    WHERE m.pharmacy_id = p.pharmacy_id AND m.is_active = 1)'
+            $medicineCount = $hasInventoryTable
+                ? '(SELECT COUNT(*) FROM pharmacy_medicines pm
+                    JOIN medicines m ON m.medicine_id = pm.medicine_id
+                    WHERE pm.pharmacy_id = p.pharmacy_id AND m.is_active = 1)'
                 : '0';
             $query = $pdo->query(
                 'SELECT p.pharmacy_id, p.name, p.address, p.phone, p.email, p.username,
@@ -207,26 +470,37 @@ if (in_array($action, ['pharmacy-admin-list', 'pharmacy-admin-save', 'pharmacy-a
                 respond(422, ['message' => 'Choose a valid pharmacy.']);
             }
 
-            $dependencies = $pdo->prepare(
-                'SELECT
-                   (SELECT COUNT(*) FROM medicines WHERE pharmacy_id = :medicine_pharmacy_id) AS medicine_count,
-                   (SELECT COUNT(*) FROM orders WHERE pharmacy_id = :order_pharmacy_id) AS order_count'
+            $pdo->beginTransaction();
+            $existing = $pdo->prepare(
+                'SELECT pharmacy_id FROM pharmacies WHERE pharmacy_id = :pharmacy_id FOR UPDATE'
             );
-            $dependencies->execute([
-                'medicine_pharmacy_id' => $pharmacyId,
-                'order_pharmacy_id' => $pharmacyId,
-            ]);
-            $counts = $dependencies->fetch();
-            if ((int)$counts['medicine_count'] > 0 || (int)$counts['order_count'] > 0) {
-                respond(409, ['message' => 'This pharmacy has medicines or orders and cannot be deleted.']);
+            $existing->execute(['pharmacy_id' => $pharmacyId]);
+            if (!$existing->fetch()) {
+                $pdo->rollBack();
+                respond(404, ['message' => 'Pharmacy not found.']);
+            }
+
+            $hasOrderPharmacyColumn = (int)$pdo->query(
+                'SELECT COUNT(*) FROM information_schema.columns
+                 WHERE table_schema = DATABASE() AND table_name = \'orders\' AND column_name = \'pharmacy_id\''
+            )->fetchColumn() > 0;
+            if ($hasOrderPharmacyColumn) {
+                $orders = $pdo->prepare('SELECT COUNT(*) FROM orders WHERE pharmacy_id = :pharmacy_id');
+                $orders->execute(['pharmacy_id' => $pharmacyId]);
+                if ((int)$orders->fetchColumn() > 0) {
+                    $pdo->rollBack();
+                    respond(409, ['message' => 'This pharmacy has order history and cannot be deleted.']);
+                }
             }
 
             $delete = $pdo->prepare('DELETE FROM pharmacies WHERE pharmacy_id = :pharmacy_id');
             $delete->execute(['pharmacy_id' => $pharmacyId]);
             if ($delete->rowCount() !== 1) {
+                $pdo->rollBack();
                 respond(404, ['message' => 'Pharmacy not found.']);
             }
-            respond(200, ['message' => 'Pharmacy deleted.']);
+            $pdo->commit();
+            respond(200, ['message' => 'Pharmacy and its inventory deleted.']);
         }
 
         $pharmacyId = filter_var($input['pharmacy_id'] ?? null, FILTER_VALIDATE_INT);
@@ -314,8 +588,15 @@ if (in_array($action, ['pharmacy-admin-list', 'pharmacy-admin-save', 'pharmacy-a
         ]);
         respond(201, ['message' => 'Pharmacy added.']);
     } catch (PDOException $exception) {
-        if ($exception->getCode() === '23000') {
+        if (isset($pdo) && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        $isIntegrityViolation = (string)$exception->getCode() === '23000';
+        if ($isIntegrityViolation && $action === 'pharmacy-admin-save') {
             respond(409, ['message' => 'A pharmacy already uses this phone, email or username.']);
+        }
+        if ($isIntegrityViolation && $action === 'pharmacy-admin-delete') {
+            respond(409, ['message' => 'This pharmacy is still linked to records that must be preserved.']);
         }
         error_log('PharmaTrack pharmacy admin database error: ' . $exception->getMessage());
         respond(500, ['message' => 'The pharmacy service is unavailable. Please try again later.']);
@@ -323,6 +604,9 @@ if (in_array($action, ['pharmacy-admin-list', 'pharmacy-admin-save', 'pharmacy-a
         error_log('PharmaTrack pharmacy credential error: ' . $exception->getMessage());
         respond(503, ['message' => $exception->getMessage()]);
     } catch (Throwable $exception) {
+        if (isset($pdo) && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         error_log('PharmaTrack pharmacy admin error: ' . $exception->getMessage());
         respond(500, ['message' => 'The pharmacy service is unavailable. Please try again later.']);
     }
@@ -448,7 +732,7 @@ if ($action === 'pharmacy-login') {
     }
 }
 
-if (in_array($action, ['pharmacy-dashboard', 'medicine-save', 'medicine-delete', 'order-status-update'], true)) {
+if (in_array($action, ['pharmacy-dashboard', 'order-status-update'], true)) {
     if (!isset($_SESSION['pharmacy_id'])) {
         respond(403, ['message' => 'Sign in with an approved pharmacy account first.']);
     }
@@ -468,10 +752,13 @@ if (in_array($action, ['pharmacy-dashboard', 'medicine-save', 'medicine-delete',
 
         if ($action === 'pharmacy-dashboard') {
             $medicineQuery = $pdo->prepare(
-                'SELECT medicine_id, name, category, price, stock
-                 FROM medicines
-                 WHERE pharmacy_id = :pharmacy_id AND is_active = 1
-                 ORDER BY name'
+                'SELECT m.medicine_id, m.medicine_name AS name, m.category, m.description, m.image,
+                        m.manufacturer, m.dosage_form, m.strength, m.requires_prescription,
+                        pm.pharmacy_id, pm.price, pm.quantity AS stock
+                 FROM medicines m
+                 JOIN pharmacy_medicines pm ON pm.medicine_id = m.medicine_id
+                 WHERE pm.pharmacy_id = :pharmacy_id AND m.is_active = 1
+                 ORDER BY m.medicine_name'
             );
             $medicineQuery->execute(['pharmacy_id' => $pharmacyId]);
 
@@ -493,74 +780,6 @@ if (in_array($action, ['pharmacy-dashboard', 'medicine-save', 'medicine-delete',
                 'medicines' => $medicineQuery->fetchAll(),
                 'orders' => $orderQuery->fetchAll(),
             ]);
-        }
-
-        if ($action === 'medicine-save') {
-            $medicineId = filter_var($input['medicine_id'] ?? null, FILTER_VALIDATE_INT);
-            $name = isset($input['name']) && is_string($input['name']) ? trim($input['name']) : '';
-            $category = isset($input['category']) && is_string($input['category']) ? trim($input['category']) : '';
-            $price = filter_var($input['price'] ?? null, FILTER_VALIDATE_FLOAT);
-            $stock = filter_var($input['stock'] ?? null, FILTER_VALIDATE_INT);
-            $categories = ['Pain & Fever', 'Allergy', 'Supplements', 'Hydration', 'Cold & Cough', 'Digestive', 'First Aid', 'Other'];
-
-            if ($name === '' || strlen($name) > 150) {
-                respond(422, ['field' => 'name', 'message' => 'Medicine name is required and must be 150 characters or fewer.']);
-            }
-            if (!in_array($category, $categories, true)) {
-                respond(422, ['field' => 'category', 'message' => 'Choose a valid medicine category.']);
-            }
-            if ($price === false || $price <= 0 || $price > 99999999.99) {
-                respond(422, ['field' => 'price', 'message' => 'Enter a valid price greater than zero.']);
-            }
-            if ($stock === false || $stock < 0) {
-                respond(422, ['field' => 'stock', 'message' => 'Stock must be a whole number of zero or more.']);
-            }
-
-            if ($medicineId) {
-                $update = $pdo->prepare(
-                    'UPDATE medicines SET name = :name, category = :category, price = :price, stock = :stock
-                     WHERE medicine_id = :medicine_id AND pharmacy_id = :pharmacy_id AND is_active = 1'
-                );
-                $update->execute([
-                    'name' => $name, 'category' => $category, 'price' => $price, 'stock' => $stock,
-                    'medicine_id' => $medicineId, 'pharmacy_id' => $pharmacyId,
-                ]);
-                if ($update->rowCount() === 0) {
-                    $check = $pdo->prepare(
-                        'SELECT medicine_id FROM medicines WHERE medicine_id = :medicine_id AND pharmacy_id = :pharmacy_id AND is_active = 1'
-                    );
-                    $check->execute(['medicine_id' => $medicineId, 'pharmacy_id' => $pharmacyId]);
-                    if (!$check->fetch()) {
-                        respond(404, ['message' => 'Medicine not found in this pharmacy.']);
-                    }
-                }
-                respond(200, ['message' => 'Medicine updated.']);
-            }
-
-            $insert = $pdo->prepare(
-                'INSERT INTO medicines (pharmacy_id, name, category, price, stock)
-                 VALUES (:pharmacy_id, :name, :category, :price, :stock)'
-            );
-            $insert->execute([
-                'pharmacy_id' => $pharmacyId, 'name' => $name, 'category' => $category,
-                'price' => $price, 'stock' => $stock,
-            ]);
-            respond(201, ['message' => 'Medicine added.']);
-        }
-
-        if ($action === 'medicine-delete') {
-            $medicineId = filter_var($input['medicine_id'] ?? null, FILTER_VALIDATE_INT);
-            if (!$medicineId) {
-                respond(422, ['message' => 'Choose a valid medicine.']);
-            }
-            $delete = $pdo->prepare(
-                'UPDATE medicines SET is_active = 0 WHERE medicine_id = :medicine_id AND pharmacy_id = :pharmacy_id AND is_active = 1'
-            );
-            $delete->execute(['medicine_id' => $medicineId, 'pharmacy_id' => $pharmacyId]);
-            if ($delete->rowCount() !== 1) {
-                respond(404, ['message' => 'Medicine not found in this pharmacy.']);
-            }
-            respond(200, ['message' => 'Medicine removed from your active inventory.']);
         }
 
         $orderId = filter_var($input['order_id'] ?? null, FILTER_VALIDATE_INT);
@@ -589,6 +808,71 @@ if (in_array($action, ['pharmacy-dashboard', 'medicine-save', 'medicine-delete',
     } catch (Throwable $exception) {
         error_log('PharmaTrack pharmacy dashboard error: ' . $exception->getMessage());
         respond(500, ['message' => 'The pharmacy dashboard is unavailable. Please try again later.']);
+    }
+}
+
+if ($action === 'support-list' || $action === 'support-update') {
+    if (!isset($_SESSION['admin_id'])) {
+        respond(403, ['message' => 'Admin sign-in is required.']);
+    }
+
+    try {
+        require __DIR__ . '/../db.php';
+        $adminQuery = $pdo->prepare(
+            'SELECT admin_id FROM admins WHERE admin_id = :admin_id AND is_active = 1 LIMIT 1'
+        );
+        $adminQuery->execute(['admin_id' => $_SESSION['admin_id']]);
+        if (!$adminQuery->fetch()) {
+            unset($_SESSION['admin_id'], $_SESSION['admin_name'], $_SESSION['admin_role']);
+            respond(403, ['message' => 'Admin sign-in is required.']);
+        }
+
+        if ($action === 'support-list') {
+            $query = $pdo->query(
+                'SELECT t.ticket_id, t.user_id, u.name, u.email, u.phone,
+                        t.subject, t.message, t.status, t.admin_reply, t.created_at, t.updated_at
+                 FROM support_tickets t
+                 JOIN users u ON u.user_id = t.user_id
+                 ORDER BY t.created_at DESC'
+            );
+            respond(200, ['tickets' => $query->fetchAll()]);
+        }
+
+        $ticketId = filter_var($input['ticket_id'] ?? null, FILTER_VALIDATE_INT);
+        $status = isset($input['status']) && is_string($input['status']) ? trim($input['status']) : '';
+        $reply = isset($input['admin_reply']) && is_string($input['admin_reply']) ? trim($input['admin_reply']) : '';
+        $statuses = ['Open', 'In Progress', 'Resolved', 'Closed'];
+        if (!$ticketId) {
+            respond(422, ['message' => 'Choose a valid support ticket.']);
+        }
+        if (!in_array($status, $statuses, true)) {
+            respond(422, ['message' => 'Choose a valid ticket status.']);
+        }
+        if (strlen($reply) > 5000) {
+            respond(422, ['message' => 'The reply must be 5000 characters or fewer.']);
+        }
+        $update = $pdo->prepare(
+            'UPDATE support_tickets SET status = :status, admin_reply = :reply WHERE ticket_id = :ticket_id'
+        );
+        $update->execute([
+            'status' => $status,
+            'reply' => $reply !== '' ? $reply : null,
+            'ticket_id' => $ticketId,
+        ]);
+        if ($update->rowCount() === 0) {
+            $check = $pdo->prepare('SELECT ticket_id FROM support_tickets WHERE ticket_id = :ticket_id');
+            $check->execute(['ticket_id' => $ticketId]);
+            if (!$check->fetch()) {
+                respond(404, ['message' => 'Support ticket not found.']);
+            }
+        }
+        respond(200, ['message' => 'Support ticket updated.']);
+    } catch (PDOException $exception) {
+        error_log('PharmaTrack support admin database error: ' . $exception->getMessage());
+        respond(500, ['message' => 'Customer support is unavailable. Import support_tickets.sql, then try again.']);
+    } catch (Throwable $exception) {
+        error_log('PharmaTrack support admin error: ' . $exception->getMessage());
+        respond(500, ['message' => 'Customer support is unavailable. Please try again later.']);
     }
 }
 

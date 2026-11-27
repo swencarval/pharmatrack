@@ -166,6 +166,7 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
     <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.7 9a2.4 2.4 0 1 1 3.5 2.1c-.8.5-1.2.9-1.2 2"/><path d="M12 16.5h.01"/></symbol>
   </defs>
 </svg>
 
@@ -261,7 +262,6 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
 
   /* ===== Limits (business rules) ===== */
   var MAX_PHARMACIES = 5;
-  var MAX_MEDICINES = 8;      // total across the whole platform
   var LOW_STOCK = 10;
   var CATEGORIES = ["Pain & Fever", "Allergy", "Supplements", "Hydration", "Cold & Cough", "Digestive", "First Aid", "Other"];
   var ORDER_STATUSES = ["Placed", "Confirmed", "Out for delivery", "Delivered", "Cancelled"];
@@ -292,7 +292,8 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
       content: {
         about: "PharmaTrack is a final-year project that aims to make medicine discovery and ordering simpler. It brings searching, cart building and order tracking into a single, easy-to-use website, with an admin panel for managing medicines developed separately.",
         email: "", phone: "", address: ""
-      }
+      },
+      support: []
     };
   }
 
@@ -303,6 +304,7 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
     try { var raw = localStorage.getItem(KEY); if (raw) data = JSON.parse(raw); } catch (e) {}
     if (!data) data = defaults();
     data.pharmacies = [];
+    if (!Array.isArray(data.support)) data.support = [];
     return data;
   }
   function save() {
@@ -355,6 +357,46 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
         password: p.password,
         medicineCount: Number(p.medicine_count),
         status: p.status.charAt(0).toUpperCase() + p.status.slice(1)
+      };
+    });
+  }
+  async function loadMedicines() {
+    var result = isAdmin()
+      ? await adminRequest({ action: "medicine-list" })
+      : await adminRequest({ action: "pharmacy-inventory" });
+    var rows = result.medicines || [];
+    db.medicines = rows.map(function (m) {
+      return {
+        id: Number(m.medicine_id),
+        name: m.name,
+        category: m.category,
+        description: m.description || "",
+        image: m.image || "",
+        manufacturer: m.manufacturer || "",
+        dosage_form: m.dosage_form || "",
+        strength: m.strength || "",
+        requires_prescription: Number(m.requires_prescription) === 1,
+        price: Number(m.price),
+        stock: Number(m.stock),
+        pharmacyId: Number(m.pharmacy_id)
+      };
+    });
+  }
+  async function loadSupport() {
+    if (!isAdmin()) { db.support = []; return; }
+    var result = await adminRequest({ action: "support-list" });
+    db.support = (result.tickets || []).map(function (t) {
+      return {
+        id: Number(t.ticket_id),
+        name: t.name,
+        email: t.email,
+        phone: t.phone || "",
+        subject: t.subject,
+        message: t.message,
+        status: t.status,
+        reply: t.admin_reply || "",
+        created: t.created_at,
+        updated: t.updated_at
       };
     });
   }
@@ -471,7 +513,7 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
   var vPass = function (v) { return v.length >= 8 && v.length <= 255 && /[A-Za-z]/.test(v) && /[0-9]/.test(v) ? "" : "Use 8 to 255 characters, including a letter and a number."; };
 
   /* ===== Views ===== */
-  var ADMIN_VIEWS = ["dashboard", "medicines", "pharmacies", "orders", "users", "content"];
+  var ADMIN_VIEWS = ["dashboard", "medicines", "pharmacies", "orders", "users", "content", "support"];
   var PHARM_VIEWS = ["dashboard", "medicines", "orders"];
   var NAV = {
     dashboard: { icon: "i-dash", admin: "Dashboard", pharm: "Dashboard" },
@@ -479,11 +521,12 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
     pharmacies: { icon: "i-store", admin: "Pharmacies", pharm: "Pharmacies" },
     orders: { icon: "i-cart", admin: "Orders", pharm: "My Orders" },
     users: { icon: "i-users", admin: "Customers", pharm: "Customers" },
-    content: { icon: "i-doc", admin: "Site Content", pharm: "Site Content" }
+    content: { icon: "i-doc", admin: "Site Content", pharm: "Site Content" },
+    support: { icon: "i-help", admin: "Customer Support", pharm: "Customer Support" }
   };
   function allowedViews() { return isAdmin() ? ADMIN_VIEWS : PHARM_VIEWS; }
   function viewTitle(v) { return NAV[v][isAdmin() ? "admin" : "pharm"]; }
-  var filters = { medicines: "", pharmacies: "", orders: "", users: "" };
+  var filters = { medicines: "", pharmacies: "", orders: "", users: "", support: "" };
 
   function buildChrome() {
     $("menu").innerHTML = allowedViews().map(function (v) {
@@ -520,7 +563,7 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
       : '<h1>Welcome, ' + esc(ph ? ph.name : "Pharmacist") + '</h1><p class="muted">Manage your medicines and customer orders.</p>';
 
     var stats = admin
-      ? stat("i-pill", db.medicines.length + " / " + MAX_MEDICINES, "Medicines") +
+      ? stat("i-pill", db.medicines.length, "Medicine inventory entries") +
         stat("i-store", db.pharmacies.length + " / " + MAX_PHARMACIES, "Pharmacies") +
         stat("i-cart", ords.length + " (" + pending + " pending)", "Orders") +
         stat("i-users", db.users.length, "Customers")
@@ -530,8 +573,8 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
         stat("i-store", money(revenue), "My sales (excl. cancelled)");
 
     var cap = admin
-      ? capBar("Medicines", db.medicines.length, MAX_MEDICINES) + capBar("Pharmacies", db.pharmacies.length, MAX_PHARMACIES) + '<p class="hint" style="margin:0">Revenue (excl. cancelled): <b>' + money(revenue) + '</b></p>'
-      : capBar("Platform medicine slots (all pharmacies)", db.medicines.length, MAX_MEDICINES) + '<p class="hint" style="margin:0">You are using ' + meds.length + ' of the ' + MAX_MEDICINES + ' shared slots.</p>';
+      ? capBar("Pharmacies", db.pharmacies.length, MAX_PHARMACIES) + '<p class="hint" style="margin:0">Revenue (excl. cancelled): <b>' + money(revenue) + '</b></p>'
+      : '<p class="hint" style="margin:0">You have ' + meds.length + ' medicines in your inventory.</p>';
 
     return '<div class="page-head"><div class="grow">' + head + '</div></div>' +
       '<div class="grid stats">' + stats + '</div>' +
@@ -556,21 +599,17 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
     var admin = isAdmin();
     var q = filters.medicines.toLowerCase();
     var rows = scopedMeds().filter(function (m) { return (m.name + " " + m.category + (admin ? " " + pharmName(m.pharmacyId) : "")).toLowerCase().indexOf(q) !== -1; });
-    var full = db.medicines.length >= MAX_MEDICINES;
     var noPh = admin && db.pharmacies.length === 0;
-    var counters = admin
-      ? '<span class="counter' + (full ? " full" : "") + '">' + db.medicines.length + ' / ' + MAX_MEDICINES + ' medicines</span>'
-      : '<span class="counter">' + scopedMeds().length + ' mine</span> <span class="counter' + (full ? " full" : "") + '">' + db.medicines.length + ' / ' + MAX_MEDICINES + ' platform total</span>';
+    var counters = '<span class="counter">' + scopedMeds().length + (admin ? ' inventory entries' : ' in my inventory') + '</span>';
     var cols = admin ? 7 : 6;
     return '<div class="page-head"><div class="grow"><h1>' + (admin ? "Medicines" : "My Medicines") + '</h1><p class="muted">' +
-      (admin ? "Manage what appears on the public Featured Medicines section." : "Add, update or remove the medicines your pharmacy stocks.") + '</p></div>' +
-      '<button class="btn btn-solid" id="add-med"' + (full || noPh ? " disabled" : "") + '>' + icon("i-plus") + ' Add medicine</button></div>' +
-      (full ? '<div class="notice">The platform limit of ' + MAX_MEDICINES + ' medicines is reached. ' + (admin ? "Delete one to add another." : "Delete one of yours, or ask the founders to free a slot.") + '</div>' : "") +
+      (admin ? "Manage the medicine catalogue and pharmacy stock." : "Add, update or remove the medicines your pharmacy stocks.") + '</p></div>' +
+      '<button class="btn btn-solid" id="add-med"' + (noPh ? " disabled" : "") + '>' + icon("i-plus") + ' Add medicine</button></div>' +
       (noPh ? '<div class="notice">Add a pharmacy first. Each medicine must belong to a pharmacy.</div>' : "") +
       toolbar("medicines", admin ? "Search by name, category or pharmacy" : "Search by name or category", counters) +
       '<div class="table-wrap"><table><thead><tr><th>Medicine</th><th>Category</th>' + (admin ? "<th>Pharmacy</th>" : "") + '<th>Price</th><th>Stock</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' +
       (rows.length ? rows.map(function (m) {
-        return '<tr><td><b>' + esc(m.name) + '</b></td><td>' + esc(m.category) + '</td>' + (admin ? '<td>' + esc(pharmName(m.pharmacyId)) + '</td>' : "") + '<td>' + money(m.price) + '</td><td>' + m.stock + '</td><td>' + stockPill(m.stock) + '</td>' +
+        return '<tr><td><b>' + esc(m.name) + (m.strength ? ' ' + esc(m.strength) : '') + '</b><br><span class="hint">' + esc([m.manufacturer, m.dosage_form].filter(Boolean).join(" · ")) + '</span></td><td>' + esc(m.category) + '</td>' + (admin ? '<td>' + esc(pharmName(m.pharmacyId)) + '</td>' : "") + '<td>' + money(m.price) + '</td><td>' + m.stock + '</td><td>' + stockPill(m.stock) + '</td>' +
           '<td class="actions"><button class="icon-btn" data-act="edit-med" data-id="' + m.id + '" aria-label="Edit ' + esc(m.name) + '">' + icon("i-edit") + '</button>' +
           '<button class="icon-btn del" data-act="del-med" data-id="' + m.id + '" aria-label="Delete ' + esc(m.name) + '">' + icon("i-trash") + '</button></td></tr>';
       }).join("") : '<tr><td colspan="' + cols + '" class="empty">' + (scopedMeds().length ? "No medicines match your search." : "You have no medicines yet. Use Add medicine to create one.") + '</td></tr>') + '</tbody></table></div>';
@@ -636,7 +675,27 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
       '<button class="btn btn-solid" type="submit">Save changes</button></form>';
   }
 
-  var views = { dashboard: viewDashboard, medicines: viewMedicines, pharmacies: viewPharmacies, orders: viewOrders, users: viewUsers, content: viewContent };
+  function viewSupport() {
+    var q = filters.support.toLowerCase();
+    var rows = db.support.filter(function (t) {
+      return ("TK" + t.id + " " + t.name + " " + t.email + " " + t.phone + " " + t.subject + " " + t.message + " " + t.status).toLowerCase().indexOf(q) !== -1;
+    });
+    var openCount = db.support.filter(function (t) { return t.status === "Open" || t.status === "In Progress"; }).length;
+    return '<div class="page-head"><div class="grow"><h1>Customer Support</h1><p class="muted">View and respond to customer questions submitted through the website.</p></div></div>' +
+      toolbar("support", "Search by ticket, customer, subject or status", '<span class="counter">' + openCount + ' open</span>') +
+      '<div class="table-wrap"><table><thead><tr><th>Ticket</th><th>Customer</th><th>Subject / Message</th><th>Submitted</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' +
+      (rows.length ? rows.map(function (t) {
+        return '<tr><td><b>TK' + t.id + '</b></td><td>' + esc(t.name) + '<br><span class="hint">' + esc(t.email) + (t.phone ? '<br>' + esc(t.phone) : "") + '</span></td>' +
+          '<td><b>' + esc(t.subject) + '</b><br><span class="hint" style="white-space:pre-wrap">' + esc(t.message) + '</span>' +
+          (t.reply ? '<br><b>Admin reply:</b> ' + esc(t.reply) : "") + '</td><td>' + esc(t.created) + '</td>' +
+          '<td><label class="sr" for="support-status-' + t.id + '">Status for ticket TK' + t.id + '</label><select id="support-status-' + t.id + '" data-act="support-status" data-id="' + t.id + '">' +
+          ["Open", "In Progress", "Resolved", "Closed"].map(function (s) { return '<option' + (s === t.status ? " selected" : "") + '>' + s + '</option>'; }).join("") + '</select></td>' +
+          '<td class="actions"><button class="btn btn-sm" data-act="support-reply" data-id="' + t.id + '">Reply</button></td></tr>';
+      }).join("") : '<tr><td colspan="6" class="empty">' + (db.support.length ? "No support queries match your search." : "No customer queries yet.") + '</td></tr>') +
+      '</tbody></table></div>';
+  }
+
+  var views = { dashboard: viewDashboard, medicines: viewMedicines, pharmacies: viewPharmacies, orders: viewOrders, users: viewUsers, content: viewContent, support: viewSupport };
   var current = "dashboard";
 
   function render() {
@@ -689,42 +748,61 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
   /* ===== Medicine forms ===== */
   function medFields(m) {
     m = m || {};
+    var categories = CATEGORIES.slice();
+    if (m.category && categories.indexOf(m.category) === -1) categories.unshift(m.category);
     var f = [
       { name: "name", label: "Medicine name", value: m.name, required: true },
-      { name: "category", label: "Category", type: "select", options: CATEGORIES, value: m.category || CATEGORIES[0] }
+      { name: "category", label: "Category", type: "select", options: categories, value: m.category || CATEGORIES[0] },
+      { name: "manufacturer", label: "Manufacturer", value: m.manufacturer, required: true },
+      { name: "dosage_form", label: "Dosage form (tablet, syrup, etc.)", value: m.dosage_form, required: true },
+      { name: "strength", label: "Strength (e.g. 500 mg)", value: m.strength, required: true },
+      { name: "description", label: "Description", type: "textarea", value: m.description },
+      { name: "image", label: "Image path or URL", value: m.image, hint: "Optional; use an image path already available on the site." },
+      { name: "requires_prescription", label: "Prescription required?", type: "select", options: [{ value: "false", label: "No" }, { value: "true", label: "Yes" }], value: m.requires_prescription ? "true" : "false" }
     ];
     if (isAdmin()) {
       f.push({ name: "pharmacyId", label: "Pharmacy", type: "select", options: db.pharmacies.map(function (p) { return { value: p.id, label: p.name + (p.status === "Inactive" ? " (inactive)" : "") }; }), value: m.pharmacyId });
     }
-    f.push({ name: "price", label: "Price (\u20B9)", type: "number", min: 0, step: "0.01", value: m.price, required: true, validate: vPrice });
+    f.push({ name: "price", label: "Pharmacy price (\u20B9)", type: "number", min: 0, step: "0.01", value: m.price, required: true, validate: vPrice });
     f.push({ name: "stock", label: "Stock quantity", type: "number", min: 0, step: "1", value: m.stock == null ? "" : m.stock, required: true, validate: vStock });
     return f;
-  }
-  function dupMed(name, ignoreId) {
-    return db.medicines.some(function (m) { return m.id !== ignoreId && m.name.toLowerCase() === name.toLowerCase(); });
   }
   function setErr(name, msg) {
     var box = document.querySelector('[data-field="' + name + '"]');
     box.classList.add("invalid"); box.querySelector(".err").textContent = msg;
     box.querySelector("input,select,textarea").focus();
   }
+  async function saveMedicine(v, m) {
+    await adminRequest({
+      action: "medicine-save",
+      medicine_id: m ? m.id : null,
+      pharmacy_id: isAdmin() ? Number(v.pharmacyId) : session.pharmacyId,
+      source_pharmacy_id: m ? m.pharmacyId : null,
+      name: v.name,
+      category: v.category,
+      image: v.image,
+      manufacturer: v.manufacturer,
+      dosage_form: v.dosage_form,
+      strength: v.strength,
+      description: v.description,
+      requires_prescription: v.requires_prescription === "true",
+      price: Number(v.price),
+      stock: parseInt(v.stock, 10)
+    });
+    await loadMedicines();
+    render();
+  }
   function addMed() {
-    if (db.medicines.length >= MAX_MEDICINES) { toast("Limit reached: only " + MAX_MEDICINES + " medicines allowed on the platform."); return; }
-    openForm("Add medicine", medFields(), function (v) {
-      if (db.medicines.length >= MAX_MEDICINES) { toast("Limit reached: only " + MAX_MEDICINES + " medicines allowed on the platform."); return; }
-      if (dupMed(v.name)) { setErr("name", "A medicine with this name already exists."); return false; }
-      var pid = isAdmin() ? Number(v.pharmacyId) : session.pharmacyId;
-      db.medicines.push({ id: nextId(db.medicines), name: v.name, category: v.category, price: Number(v.price), stock: parseInt(v.stock, 10), pharmacyId: pid });
-      save(); render(); toast("Medicine added.");
+    openForm("Add medicine", medFields(), async function (v) {
+      await saveMedicine(v, null);
+      toast("Medicine added to inventory.");
     }, "Add medicine");
   }
   function editMed(id) {
     var m = byId(db.medicines, id); if (!m || !owns(m)) return;
-    openForm("Edit medicine", medFields(m), function (v) {
-      if (dupMed(v.name, id)) { setErr("name", "A medicine with this name already exists."); return false; }
-      m.name = v.name; m.category = v.category; m.price = Number(v.price); m.stock = parseInt(v.stock, 10);
-      if (isAdmin()) m.pharmacyId = Number(v.pharmacyId);
-      save(); render(); toast("Medicine updated.");
+    openForm("Edit medicine", medFields(m), async function (v) {
+      await saveMedicine(v, m);
+      toast("Medicine and stock updated.");
     });
   }
 
@@ -805,26 +883,57 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
     else if (act === "edit-ph") editPh(id);
     else if (act === "del-med") {
       var m = byId(db.medicines, id); if (!m || !owns(m)) return;
-      confirmDelete('Delete "' + m.name + '"? This cannot be undone.', function () {
-        db.medicines = db.medicines.filter(function (x) { return x.id !== id; }); save(); render(); toast("Medicine deleted.");
+      confirmDelete('Remove "' + m.name + '" from this pharmacy inventory?', async function () {
+        await adminRequest({
+          action: "medicine-delete",
+          medicine_id: id,
+          pharmacy_id: isAdmin() ? m.pharmacyId : session.pharmacyId
+        });
+        await loadMedicines();
+        render();
+        toast("Medicine removed from inventory.");
       });
     } else if (act === "del-ph") {
       if (!isAdmin()) return;
       var p = byId(db.pharmacies, id);
       if (!p) return;
-      confirmDelete('Delete "' + p.name + '"? Its login will stop working. This cannot be undone.', async function () {
+      confirmDelete('Delete "' + p.name + '"? Its login and pharmacy inventory will be permanently removed. Pharmacies with order history cannot be deleted.', async function () {
         await adminRequest({ action: "pharmacy-admin-delete", pharmacy_id: id });
         await loadPharmacies();
+        await loadMedicines();
         render();
-        toast("Pharmacy deleted.");
+        toast("Pharmacy and its inventory deleted.");
       });
     } else if (act === "toggle-user") {
       if (!isAdmin()) return;
       var u = byId(db.users, id); u.status = u.status === "Active" ? "Blocked" : "Active";
       save(); render(); toast(u.name + " is now " + u.status.toLowerCase() + ".");
+    } else if (act === "support-reply") {
+      if (!isAdmin()) return;
+      var ticket = byId(db.support, id);
+      if (!ticket) return;
+      openForm("Reply to TK" + id, [
+        { name: "reply", label: "Admin reply", type: "textarea", value: ticket.reply, required: true },
+        { name: "status", label: "Status", type: "select", options: ["Open", "In Progress", "Resolved", "Closed"], value: ticket.status }
+      ], async function (vals) {
+        await adminRequest({ action: "support-update", ticket_id: id, status: vals.status, admin_reply: vals.reply });
+        await loadSupport();
+        render();
+        toast("Support reply saved.");
+      }, "Send reply");
     }
   });
   $("view").addEventListener("change", function (e) {
+    var supportStatus = e.target.closest('[data-act="support-status"]');
+    if (supportStatus) {
+      var ticketId = Number(supportStatus.getAttribute("data-id"));
+      var ticket = byId(db.support, ticketId);
+      if (!ticket) return;
+      adminRequest({ action: "support-update", ticket_id: ticketId, status: supportStatus.value, admin_reply: ticket.reply })
+        .then(async function () { await loadSupport(); render(); toast("Ticket status updated."); })
+        .catch(function (error) { supportStatus.value = ticket.status; toast(error.message || "Could not update the ticket."); });
+      return;
+    }
     var s = e.target.closest('[data-act="order-status"]'); if (!s) return;
     var o = byId(db.orders, Number(s.getAttribute("data-id")));
     if (!o || !owns(o)) { render(); return; }
@@ -860,6 +969,8 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
       if (result.user.role === "admin" || result.user.role === "super_admin") {
         await loadPharmacies();
         session = { role: "admin", name: result.user.name };
+        await loadMedicines();
+        await loadSupport();
       } else if (result.user.role === "pharmacist") {
         session = { role: "pharmacist", pharmacyId: Number(result.user.pharmacy_id) };
         db.pharmacies = [{
@@ -871,6 +982,7 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
           username: username,
           status: "Active"
         }];
+        await loadMedicines();
       } else {
         throw new Error("This account does not have dashboard access.");
       }
@@ -907,6 +1019,8 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
       if (result.user.role === "admin" || result.user.role === "super_admin") {
         await loadPharmacies();
         session = { role: "admin", name: result.user.name };
+        await loadMedicines();
+        await loadSupport();
       } else if (result.user.role === "pharmacist") {
         session = { role: "pharmacist", pharmacyId: Number(result.user.pharmacy_id) };
         db.pharmacies = [{
@@ -918,6 +1032,7 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
           username: "",
           status: "Active"
         }];
+        await loadMedicines();
       } else {
         showApp(false);
         return;

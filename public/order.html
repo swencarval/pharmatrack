@@ -317,15 +317,16 @@ footer p{margin:.2rem 0}
 
       <h2 style="margin-top:1.5rem">Contact us</h2>
       <p class="muted" style="margin-bottom:1rem">Email: [placeholder] &middot; Phone: [placeholder]</p>
+      <h2>Your support queries</h2>
+      <p class="muted" id="support-list-status" role="status" aria-live="polite">Loading your support queries...</p>
+      <div id="support-ticket-list" class="grid" aria-live="polite"></div>
       <form class="form card" id="support-form" novalidate>
-        <div><label for="s-name">Name</label><input id="s-name" type="text" maxlength="60" autocomplete="name"></div>
-        <div><label for="s-email">Email</label><input id="s-email" type="email" maxlength="120" autocomplete="email"></div>
         <div><label for="s-subject">Subject</label><input id="s-subject" type="text" maxlength="100"></div>
         <div><label for="s-message">Message</label><textarea id="s-message" rows="5" maxlength="1000"></textarea></div>
         <p class="error hidden" id="s-error" role="alert"></p>
         <p class="ok hidden" id="s-ok" role="status"></p>
         <div><button type="submit" class="btn btn-solid">Send message</button></div>
-        <p class="note" style="margin:0">Demo form: your message is not sent or saved anywhere.</p>
+        <p class="note" style="margin:0">Sign in with your <a href="login.html">customer account</a> to submit a query and view replies.</p>
       </form>
     </section>
   </div>
@@ -691,11 +692,59 @@ window.PT_SAMPLE = {
     if (r.name === "orders") renderOrders();
     if (r.name === "order") renderOrder(r.id);
     if (r.name === "account") renderAccount(u);
-    if (r.name === "support" && u) {
-      if (!$("s-name").value) $("s-name").value = u.name;
-      if (!$("s-email").value) $("s-email").value = u.email;
-    }
+    if (r.name === "support") loadSupportTickets();
     show(r.name);
+  }
+
+  function loadSupportTickets() {
+    var status = $("support-list-status"), list = $("support-ticket-list");
+    status.textContent = "Loading your support queries...";
+    list.textContent = "";
+    fetch("../auth.php", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({ action: "support-list" })
+    }).then(async function (response) {
+      var result = await response.json();
+      if (!response.ok) throw new Error(result.message || "Could not load your support queries.");
+      list.textContent = "";
+      if (!result.tickets || !result.tickets.length) {
+        status.textContent = "You have not submitted any support queries yet.";
+        return;
+      }
+      status.textContent = "Your submitted queries and replies from PharmaTrack support:";
+      result.tickets.forEach(function (ticket) {
+        var card = document.createElement("article");
+        card.className = "card";
+        var title = document.createElement("h3");
+        title.textContent = "TK" + ticket.ticket_id + " · " + ticket.subject;
+        var ticketStatus = document.createElement("p");
+        ticketStatus.className = "muted";
+        ticketStatus.textContent = "Status: " + ticket.status + " · Submitted: " + ticket.created_at;
+        var message = document.createElement("p");
+        message.textContent = ticket.message;
+        card.appendChild(title);
+        card.appendChild(ticketStatus);
+        card.appendChild(message);
+        var reply = document.createElement("div");
+        reply.className = "notice";
+        if (ticket.admin_reply) {
+          var replyTitle = document.createElement("strong");
+          replyTitle.textContent = "Admin reply";
+          var replyMessage = document.createElement("p");
+          replyMessage.textContent = ticket.admin_reply;
+          reply.appendChild(replyTitle);
+          reply.appendChild(replyMessage);
+        } else {
+          reply.textContent = "No admin reply yet.";
+        }
+        card.appendChild(reply);
+        list.appendChild(card);
+      });
+    }).catch(function (error) {
+      status.textContent = error.message || "Could not load your support queries.";
+    });
   }
 
   /* ---------- Navigation state (generated from the login state, not hard-coded) ---------- */
@@ -773,22 +822,33 @@ window.PT_SAMPLE = {
     renderNav(); route();
   });
 
-  /* ---------- Support form (front-end validation only) ---------- */
-  $("support-form").addEventListener("submit", function (e) {
+  /* ---------- Support form ---------- */
+  $("support-form").addEventListener("submit", async function (e) {
     e.preventDefault();
-    var name = $("s-name").value.trim(), email = $("s-email").value.trim(),
-        subject = $("s-subject").value.trim(), message = $("s-message").value.trim();
+    var subject = $("s-subject").value.trim(), message = $("s-message").value.trim();
     var err = $("s-error"), ok = $("s-ok"), problem = "";
-    if (name.length < 2) problem = "Please enter your name.";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) problem = "Please enter a valid email address.";
-    else if (subject.length < 3) problem = "Please enter a subject (at least 3 characters).";
+    if (subject.length < 3) problem = "Please enter a subject (at least 3 characters).";
     else if (message.length < 10) problem = "Please write a message of at least 10 characters.";
     ok.classList.add("hidden");
     err.textContent = problem; err.classList.toggle("hidden", !problem);
     if (problem) return;
-    ok.textContent = "Thanks, " + name + ". This is a demo form, so your message was not sent or saved.";
-    ok.classList.remove("hidden");
-    $("s-subject").value = ""; $("s-message").value = "";
+    try {
+      var response = await fetch("../auth.php", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ action: "support-submit", subject: subject, message: message })
+      });
+      var result = await response.json();
+      if (!response.ok) throw new Error(result.message || "Could not send your support query.");
+      ok.textContent = result.message + (result.ticket_id ? " Ticket TK" + result.ticket_id + "." : "");
+      ok.classList.remove("hidden");
+      $("s-subject").value = ""; $("s-message").value = "";
+      loadSupportTickets();
+    } catch (error) {
+      err.textContent = error.message || "Could not send your support query.";
+      err.classList.remove("hidden");
+    }
   });
 
   /* ---------- Init ---------- */
