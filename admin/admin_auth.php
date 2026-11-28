@@ -51,6 +51,16 @@ function pharmacyCredentialKey(): string
     return $key;
 }
 
+function pharmacyCredentialKeyAvailable(): bool
+{
+    try {
+        pharmacyCredentialKey();
+        return true;
+    } catch (PharmaTrackCredentialException $exception) {
+        return false;
+    }
+}
+
 function encryptPharmacyPassword(string $password): string
 {
     $iv = random_bytes(12);
@@ -67,6 +77,11 @@ function encryptPharmacyPassword(string $password): string
         throw new PharmaTrackCredentialException('The pharmacy password could not be encrypted.');
     }
     return base64_encode($iv . $tag . $ciphertext);
+}
+
+function encryptPharmacyPasswordIfAvailable(string $password): ?string
+{
+    return pharmacyCredentialKeyAvailable() ? encryptPharmacyPassword($password) : null;
 }
 
 function decryptPharmacyPassword(?string $encryptedPassword): ?string
@@ -107,7 +122,7 @@ $action = isset($input['action']) && is_string($input['action']) ? $input['actio
 
 if (in_array($action, ['medicine-list', 'pharmacy-inventory', 'medicine-save', 'medicine-delete'], true)) {
     try {
-        require __DIR__ . '/../db.php';
+        require __DIR__ . '/../api/db.php';
 
         if ($action === 'medicine-list') {
             if (!isset($_SESSION['admin_id'])) {
@@ -369,7 +384,7 @@ if (in_array($action, ['medicine-list', 'pharmacy-inventory', 'medicine-save', '
 
 if ($action === 'session') {
     try {
-        require __DIR__ . '/../db.php';
+        require __DIR__ . '/../api/db.php';
 
         if (isset($_SESSION['pharmacy_id'])) {
             $query = $pdo->prepare(
@@ -428,7 +443,7 @@ if (in_array($action, ['pharmacy-admin-list', 'pharmacy-admin-save', 'pharmacy-a
     }
 
     try {
-        require __DIR__ . '/../db.php';
+        require __DIR__ . '/../api/db.php';
         $adminQuery = $pdo->prepare(
             'SELECT admin_id FROM admins WHERE admin_id = :admin_id AND is_active = 1 LIMIT 1'
         );
@@ -439,7 +454,7 @@ if (in_array($action, ['pharmacy-admin-list', 'pharmacy-admin-save', 'pharmacy-a
         }
 
         if ($action === 'pharmacy-admin-list') {
-            pharmacyCredentialKey();
+            $passwordViewingAvailable = pharmacyCredentialKeyAvailable();
             $hasInventoryTable = (int)$pdo->query(
                 'SELECT COUNT(*) FROM information_schema.tables
                  WHERE table_schema = DATABASE() AND table_name = \'pharmacy_medicines\''
@@ -457,11 +472,16 @@ if (in_array($action, ['pharmacy-admin-list', 'pharmacy-admin-save', 'pharmacy-a
             );
             $pharmacies = $query->fetchAll();
             foreach ($pharmacies as &$pharmacy) {
-                $pharmacy['password'] = decryptPharmacyPassword($pharmacy['password_encrypted']);
+                $pharmacy['password'] = $passwordViewingAvailable
+                    ? decryptPharmacyPassword($pharmacy['password_encrypted'])
+                    : null;
                 unset($pharmacy['password_encrypted']);
             }
             unset($pharmacy);
-            respond(200, ['pharmacies' => $pharmacies]);
+            respond(200, [
+                'pharmacies' => $pharmacies,
+                'password_view_available' => $passwordViewingAvailable,
+            ]);
         }
 
         if ($action === 'pharmacy-admin-delete') {
@@ -550,7 +570,7 @@ if (in_array($action, ['pharmacy-admin-list', 'pharmacy-admin-save', 'pharmacy-a
             if ($password !== '') {
                 $updateSql .= ', password_hash = :password_hash, password_encrypted = :password_encrypted';
                 $params['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
-                $params['password_encrypted'] = encryptPharmacyPassword($password);
+                $params['password_encrypted'] = encryptPharmacyPasswordIfAvailable($password);
             }
             $updateSql .= ' WHERE pharmacy_id = :pharmacy_id';
             $update = $pdo->prepare($updateSql);
@@ -583,7 +603,7 @@ if (in_array($action, ['pharmacy-admin-list', 'pharmacy-admin-save', 'pharmacy-a
             'email' => $email,
             'username' => $username,
             'password_hash' => password_hash($password, PASSWORD_DEFAULT),
-            'password_encrypted' => encryptPharmacyPassword($password),
+            'password_encrypted' => encryptPharmacyPasswordIfAvailable($password),
             'status' => $status,
         ]);
         respond(201, ['message' => 'Pharmacy added.']);
@@ -653,7 +673,7 @@ if ($action === 'pharmacy-register') {
     }
 
     try {
-        require __DIR__ . '/../db.php';
+        require __DIR__ . '/../api/db.php';
         $insert = $pdo->prepare(
             'INSERT INTO pharmacies
                 (name, address, phone, email, username, password_hash, password_encrypted, status)
@@ -693,7 +713,7 @@ if ($action === 'pharmacy-login') {
     }
 
     try {
-        require __DIR__ . '/../db.php';
+        require __DIR__ . '/../api/db.php';
         $query = $pdo->prepare(
             'SELECT pharmacy_id, name, password_hash, status FROM pharmacies WHERE username = :username LIMIT 1'
         );
@@ -732,82 +752,137 @@ if ($action === 'pharmacy-login') {
     }
 }
 
-if (in_array($action, ['pharmacy-dashboard', 'order-status-update'], true)) {
-    if (!isset($_SESSION['pharmacy_id'])) {
-        respond(403, ['message' => 'Sign in with an approved pharmacy account first.']);
-    }
-
+if (in_array($action, ['pharmacy-dashboard', 'order-list', 'order-status-update'], true)) {
     try {
-        require __DIR__ . '/../db.php';
-        $pharmacyQuery = $pdo->prepare(
-            'SELECT pharmacy_id, name FROM pharmacies WHERE pharmacy_id = :pharmacy_id AND status = \'active\' LIMIT 1'
-        );
-        $pharmacyQuery->execute(['pharmacy_id' => $_SESSION['pharmacy_id']]);
-        $pharmacy = $pharmacyQuery->fetch();
-        if (!$pharmacy) {
-            unset($_SESSION['pharmacy_id'], $_SESSION['pharmacy_name']);
-            respond(403, ['message' => 'This pharmacy account is inactive.']);
-        }
-        $pharmacyId = (int)$pharmacy['pharmacy_id'];
+        require __DIR__ . '/../api/db.php';
 
-        if ($action === 'pharmacy-dashboard') {
-            $medicineQuery = $pdo->prepare(
-                'SELECT m.medicine_id, m.medicine_name AS name, m.category, m.description, m.image,
-                        m.manufacturer, m.dosage_form, m.strength, m.requires_prescription,
-                        pm.pharmacy_id, pm.price, pm.quantity AS stock
-                 FROM medicines m
-                 JOIN pharmacy_medicines pm ON pm.medicine_id = m.medicine_id
-                 WHERE pm.pharmacy_id = :pharmacy_id AND m.is_active = 1
-                 ORDER BY m.medicine_name'
+        $isAdmin = false;
+        if (isset($_SESSION['admin_id'])) {
+            $adminQuery = $pdo->prepare(
+                'SELECT admin_id FROM admins WHERE admin_id = :admin_id AND is_active = 1 LIMIT 1'
             );
-            $medicineQuery->execute(['pharmacy_id' => $pharmacyId]);
-
-            $orderQuery = $pdo->prepare(
-                'SELECT o.order_id, o.user_id, u.name AS customer_name, u.phone AS customer_phone,
-                        o.total, o.status, o.delivery_address, o.created_at,
-                        GROUP_CONCAT(CONCAT(oi.medicine_name, \' x\', oi.quantity) ORDER BY oi.order_item_id SEPARATOR \', \') AS items
-                 FROM orders o
-                 JOIN users u ON u.user_id = o.user_id
-                 LEFT JOIN order_items oi ON oi.order_id = o.order_id
-                 WHERE o.pharmacy_id = :pharmacy_id
-                 GROUP BY o.order_id, o.user_id, u.name, u.phone, o.total, o.status, o.delivery_address, o.created_at
-                 ORDER BY o.created_at DESC'
-            );
-            $orderQuery->execute(['pharmacy_id' => $pharmacyId]);
-
-            respond(200, [
-                'pharmacy' => ['id' => $pharmacyId, 'name' => $pharmacy['name']],
-                'medicines' => $medicineQuery->fetchAll(),
-                'orders' => $orderQuery->fetchAll(),
-            ]);
-        }
-
-        $orderId = filter_var($input['order_id'] ?? null, FILTER_VALIDATE_INT);
-        $status = isset($input['status']) && is_string($input['status']) ? $input['status'] : '';
-        $statuses = ['Placed', 'Confirmed', 'Out for delivery', 'Delivered', 'Cancelled'];
-        if (!$orderId || !in_array($status, $statuses, true)) {
-            respond(422, ['message' => 'Choose a valid order and status.']);
-        }
-        $updateOrder = $pdo->prepare(
-            'UPDATE orders SET status = :status WHERE order_id = :order_id AND pharmacy_id = :pharmacy_id'
-        );
-        $updateOrder->execute(['status' => $status, 'order_id' => $orderId, 'pharmacy_id' => $pharmacyId]);
-        if ($updateOrder->rowCount() === 0) {
-            $checkOrder = $pdo->prepare(
-                'SELECT order_id FROM orders WHERE order_id = :order_id AND pharmacy_id = :pharmacy_id'
-            );
-            $checkOrder->execute(['order_id' => $orderId, 'pharmacy_id' => $pharmacyId]);
-            if (!$checkOrder->fetch()) {
-                respond(404, ['message' => 'Order not found for this pharmacy.']);
+            $adminQuery->execute(['admin_id' => $_SESSION['admin_id']]);
+            $isAdmin = (bool)$adminQuery->fetch();
+            if (!$isAdmin) {
+                unset($_SESSION['admin_id'], $_SESSION['admin_name'], $_SESSION['admin_role']);
             }
         }
-        respond(200, ['message' => 'Order status updated.']);
+
+        $pharmacy = null;
+        if (!$isAdmin && isset($_SESSION['pharmacy_id'])) {
+            $pharmacyQuery = $pdo->prepare(
+                'SELECT pharmacy_id, name FROM pharmacies WHERE pharmacy_id = :pharmacy_id AND status = \'active\' LIMIT 1'
+            );
+            $pharmacyQuery->execute(['pharmacy_id' => $_SESSION['pharmacy_id']]);
+            $pharmacy = $pharmacyQuery->fetch();
+            if (!$pharmacy) {
+                unset($_SESSION['pharmacy_id'], $_SESSION['pharmacy_name']);
+            }
+        }
+        if (!$isAdmin && !$pharmacy) {
+            respond(403, ['message' => 'Sign in with an active admin or pharmacy account first.']);
+        }
+        if ($action === 'pharmacy-dashboard' && !$pharmacy) {
+            respond(403, ['message' => 'Sign in with an approved pharmacy account first.']);
+        }
+        $pharmacyId = $pharmacy ? (int)$pharmacy['pharmacy_id'] : null;
+
+        if ($action === 'order-status-update') {
+            $orderId = filter_var($input['order_id'] ?? null, FILTER_VALIDATE_INT);
+            $status = isset($input['status']) && is_string($input['status']) ? $input['status'] : '';
+            $statuses = ['Order Placed', 'Confirmed', 'Preparing', 'Out for Delivery', 'Delivered', 'Cancelled'];
+            if (!$orderId || !in_array($status, $statuses, true)) {
+                respond(422, ['message' => 'Choose a valid order and status.']);
+            }
+
+            $sql = 'UPDATE orders
+                    SET order_status = :status,
+                        payment_status = CASE
+                            WHEN :cancel_paid = \'Cancelled\' AND payment_status = \'Paid\' THEN \'Refund initiated\'
+                            WHEN :cancel_other = \'Cancelled\' AND payment_status = \'Pay on delivery\' THEN \'Cancelled\'
+                            ELSE payment_status
+                        END
+                    WHERE order_id = :order_id';
+            $params = [
+                'status' => $status,
+                'cancel_paid' => $status,
+                'cancel_other' => $status,
+                'order_id' => $orderId,
+            ];
+            if (!$isAdmin) {
+                $sql .= ' AND pharmacy_id = :pharmacy_id';
+                $params['pharmacy_id'] = $pharmacyId;
+            }
+            $updateOrder = $pdo->prepare($sql);
+            $updateOrder->execute($params);
+            if ($updateOrder->rowCount() === 0) {
+                $checkSql = 'SELECT order_id FROM orders WHERE order_id = :order_id';
+                $checkParams = ['order_id' => $orderId];
+                if (!$isAdmin) {
+                    $checkSql .= ' AND pharmacy_id = :pharmacy_id';
+                    $checkParams['pharmacy_id'] = $pharmacyId;
+                }
+                $checkOrder = $pdo->prepare($checkSql);
+                $checkOrder->execute($checkParams);
+                if (!$checkOrder->fetch()) {
+                    respond(404, ['message' => 'Order not found for this account.']);
+                }
+            }
+            respond(200, ['message' => 'Order status updated.']);
+        }
+
+        $orderSql = 'SELECT o.order_id AS id, o.order_number, o.user_id,
+                            u.name AS customer_name, u.phone AS customer_phone,
+                            o.pharmacy_id, o.pharmacy_name,
+                            o.total_amount AS total, DATE(o.order_date) AS order_date,
+                            o.order_status AS status, o.delivery_address, o.delivery_phone,
+                            o.payment_method, o.payment_status,
+                            COALESCE(GROUP_CONCAT(
+                                CONCAT(oi.medicine_name, \' x\', oi.quantity)
+                                ORDER BY oi.order_item_id SEPARATOR \', \'
+                            ), \'\') AS items
+                     FROM orders o
+                     JOIN users u ON u.user_id = o.user_id
+                     LEFT JOIN order_items oi ON oi.order_id = o.order_id';
+        $params = [];
+        if (!$isAdmin) {
+            $orderSql .= ' WHERE o.pharmacy_id = :pharmacy_id';
+            $params['pharmacy_id'] = $pharmacyId;
+        }
+        $orderSql .= ' GROUP BY o.order_id, o.order_number, o.user_id, u.name, u.phone,
+                                o.pharmacy_id, o.pharmacy_name, o.total_amount, o.order_date,
+                                o.order_status, o.delivery_address, o.delivery_phone,
+                                o.payment_method, o.payment_status
+                       ORDER BY o.order_date DESC';
+        $orderQuery = $pdo->prepare($orderSql);
+        $orderQuery->execute($params);
+        $orders = $orderQuery->fetchAll();
+
+        if ($action === 'order-list') {
+            respond(200, ['orders' => $orders]);
+        }
+
+        $medicineQuery = $pdo->prepare(
+            'SELECT m.medicine_id, m.medicine_name AS name, m.category, m.description, m.image,
+                    m.manufacturer, m.dosage_form, m.strength, m.requires_prescription,
+                    pm.pharmacy_id, pm.price, pm.quantity AS stock
+             FROM medicines m
+             JOIN pharmacy_medicines pm ON pm.medicine_id = m.medicine_id
+             WHERE pm.pharmacy_id = :pharmacy_id AND m.is_active = 1
+             ORDER BY m.medicine_name'
+        );
+        $medicineQuery->execute(['pharmacy_id' => $pharmacyId]);
+        respond(200, [
+            'pharmacy' => ['id' => $pharmacyId, 'name' => $pharmacy['name']],
+            'medicines' => $medicineQuery->fetchAll(),
+            'orders' => $orders,
+        ]);
     } catch (PDOException $exception) {
-        error_log('PharmaTrack pharmacy dashboard database error: ' . $exception->getMessage());
-        respond(500, ['message' => 'The pharmacy dashboard is unavailable. Please try again later.']);
+        error_log('PharmaTrack order administration database error: ' . $exception->getMessage());
+        respond(500, ['message' => 'Orders are unavailable. Please try again later.']);
     } catch (Throwable $exception) {
-        error_log('PharmaTrack pharmacy dashboard error: ' . $exception->getMessage());
-        respond(500, ['message' => 'The pharmacy dashboard is unavailable. Please try again later.']);
+        error_log('PharmaTrack order administration error: ' . $exception->getMessage());
+        respond(500, ['message' => 'Orders are unavailable. Please try again later.']);
     }
 }
 
@@ -817,7 +892,7 @@ if ($action === 'support-list' || $action === 'support-update') {
     }
 
     try {
-        require __DIR__ . '/../db.php';
+        require __DIR__ . '/../api/db.php';
         $adminQuery = $pdo->prepare(
             'SELECT admin_id FROM admins WHERE admin_id = :admin_id AND is_active = 1 LIMIT 1'
         );
@@ -882,7 +957,7 @@ if ($action === 'pharmacy-applications' || $action === 'pharmacy-application-sta
     }
 
     try {
-        require __DIR__ . '/../db.php';
+        require __DIR__ . '/../api/db.php';
         $adminQuery = $pdo->prepare('SELECT admin_id FROM admins WHERE admin_id = :admin_id AND is_active = 1 LIMIT 1');
         $adminQuery->execute(['admin_id' => $_SESSION['admin_id']]);
         if (!$adminQuery->fetch()) {
@@ -935,7 +1010,7 @@ if (($isEmail && strlen($identifier) > 255)
 }
 
 try {
-    require __DIR__ . '/../db.php';
+    require __DIR__ . '/../api/db.php';
 
     $query = $pdo->prepare(
         'SELECT admin_id, name, password_hash, role FROM admins

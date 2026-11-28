@@ -13,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 }
 
 try {
-    require __DIR__ . '/../db.php';
+    require __DIR__ . '/../api/db.php';
 
     $query = $pdo->query(
         'SELECT pharmacy_id AS id, name, address, phone, email

@@ -264,7 +264,7 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
   var MAX_PHARMACIES = 5;
   var LOW_STOCK = 10;
   var CATEGORIES = ["Pain & Fever", "Allergy", "Supplements", "Hydration", "Cold & Cough", "Digestive", "First Aid", "Other"];
-  var ORDER_STATUSES = ["Placed", "Confirmed", "Out for delivery", "Delivered", "Cancelled"];
+  var ORDER_STATUSES = ["Order Placed", "Confirmed", "Preparing", "Out for Delivery", "Delivered", "Cancelled"];
 
   function defaults() {
     return {
@@ -346,6 +346,9 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
   }
   async function loadPharmacies() {
     var result = await adminRequest({ action: "pharmacy-admin-list" });
+    if (result.password_view_available === false) {
+      toast("Dashboard loaded. Configure PHARMATRACK_CREDENTIAL_KEY to view saved pharmacy passwords.");
+    }
     db.pharmacies = result.pharmacies.map(function (p) {
       return {
         id: Number(p.pharmacy_id),
@@ -382,6 +385,28 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
       };
     });
   }
+  async function loadOrders() {
+    var result = await adminRequest({ action: "order-list" });
+    db.orders = (result.orders || []).map(function (o) {
+      return {
+        id: Number(o.id),
+        orderNumber: String(o.order_number || ""),
+        userId: Number(o.user_id),
+        customerName: String(o.customer_name || "Unknown customer"),
+        customerPhone: String(o.customer_phone || ""),
+        pharmacyId: Number(o.pharmacy_id),
+        pharmacyName: String(o.pharmacy_name || ""),
+        items: String(o.items || ""),
+        total: Number(o.total),
+        date: String(o.order_date || ""),
+        status: String(o.status || "Order Placed"),
+        deliveryAddress: String(o.delivery_address || ""),
+        deliveryPhone: String(o.delivery_phone || ""),
+        paymentMethod: String(o.payment_method || ""),
+        paymentStatus: String(o.payment_status || "")
+      };
+    });
+  }
   async function loadSupport() {
     if (!isAdmin()) { db.support = []; return; }
     var result = await adminRequest({ action: "support-list" });
@@ -415,7 +440,7 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
     return '<span class="pill p-green">In stock</span>';
   }
   function orderPill(s) {
-    var c = { "Placed": "p-blue", "Confirmed": "p-amber", "Out for delivery": "p-amber", "Delivered": "p-green", "Cancelled": "p-red" }[s] || "p-grey";
+    var c = { "Order Placed": "p-blue", "Confirmed": "p-amber", "Preparing": "p-amber", "Out for Delivery": "p-amber", "Delivered": "p-green", "Cancelled": "p-red" }[s] || "p-grey";
     return '<span class="pill ' + c + '">' + esc(s) + '</span>';
   }
   function statusPill(s) { return '<span class="pill ' + (s === "Active" ? "p-green" : s === "Blocked" ? "p-red" : "p-grey") + '">' + esc(s) + '</span>'; }
@@ -553,7 +578,7 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
     var admin = isAdmin();
     var meds = scopedMeds(), ords = scopedOrders();
     var revenue = ords.filter(function (o) { return o.status !== "Cancelled"; }).reduce(function (s, o) { return s + o.total; }, 0);
-    var pending = ords.filter(function (o) { return o.status === "Placed" || o.status === "Confirmed"; }).length;
+    var pending = ords.filter(function (o) { return o.status === "Order Placed" || o.status === "Confirmed"; }).length;
     var low = meds.filter(function (m) { return m.stock <= LOW_STOCK; });
     var recent = ords.slice().sort(function (a, b) { return b.id - a.id; }).slice(0, 5);
     var ph = myPharmacy();
@@ -580,7 +605,7 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
       '<div class="grid stats">' + stats + '</div>' +
       '<div class="grid two">' +
       '<div class="card"><h2>Recent orders</h2>' + (recent.length ? '<ul class="list">' + recent.map(function (o) {
-        return '<li><span><b>#' + o.id + '</b> ' + esc(userName(o.userId)) + '<br><span class="hint">' + money(o.total) + ' &middot; ' + esc(o.date) + (admin ? ' &middot; ' + esc(pharmName(o.pharmacyId)) : "") + '</span></span>' + orderPill(o.status) + '</li>';
+        return '<li><span><b>#' + esc(o.orderNumber || o.id) + '</b> ' + esc(o.customerName || userName(o.userId)) + '<br><span class="hint">' + money(o.total) + ' &middot; ' + esc(o.date) + (admin ? ' &middot; ' + esc(o.pharmacyName || pharmName(o.pharmacyId)) : "") + '</span></span>' + orderPill(o.status) + '</li>';
       }).join("") + '</ul>' : '<p class="muted">No orders yet.</p>') + '<p style="margin:1rem 0 0"><a class="btn btn-sm" href="#orders">View all orders</a></p></div>' +
       '<div class="grid" style="align-content:start">' +
       '<div class="card"><h2>Capacity</h2>' + cap + '</div>' +
@@ -636,16 +661,17 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
     var admin = isAdmin();
     var q = filters.orders.toLowerCase();
     var rows = scopedOrders().slice().sort(function (a, b) { return b.id - a.id; }).filter(function (o) {
-      return ("#" + o.id + " " + userName(o.userId) + " " + o.items + " " + o.status + (admin ? " " + pharmName(o.pharmacyId) : "")).toLowerCase().indexOf(q) !== -1;
+      return ("#" + (o.orderNumber || o.id) + " " + o.customerName + " " + o.items + " " + o.status + " " + o.deliveryAddress + " " + o.paymentMethod + (admin ? " " + (o.pharmacyName || pharmName(o.pharmacyId)) : "")).toLowerCase().indexOf(q) !== -1;
     });
-    var cols = admin ? 7 : 6;
+    var cols = admin ? 8 : 7;
     return '<div class="page-head"><div class="grow"><h1>' + (admin ? "Orders" : "My Orders") + '</h1><p class="muted">' +
       (admin ? "Update the status here. Customers see it in Order Tracking on the public site." : "Orders placed with your pharmacy. Update the status as you process each one.") + '</p></div></div>' +
       toolbar("orders", admin ? "Search by order no., customer, pharmacy or status" : "Search by order no., customer or status") +
-      '<div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th>' + (admin ? "<th>Pharmacy</th>" : "") + '<th>Items</th><th>Total</th><th>Date</th><th>Status</th></tr></thead><tbody>' +
+      '<div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th>' + (admin ? "<th>Pharmacy</th>" : "") + '<th>Items</th><th>Total</th><th>Date</th><th>Delivery / payment</th><th>Status</th></tr></thead><tbody>' +
       (rows.length ? rows.map(function (o) {
-        return '<tr><td><b>#' + o.id + '</b></td><td>' + esc(userName(o.userId)) + '<br><span class="hint">' + esc(userPhone(o.userId)) + '</span></td>' + (admin ? '<td>' + esc(pharmName(o.pharmacyId)) + '</td>' : "") +
+        return '<tr><td><b>#' + esc(o.orderNumber || o.id) + '</b></td><td>' + esc(o.customerName || userName(o.userId)) + '<br><span class="hint">' + esc(o.customerPhone || userPhone(o.userId)) + '</span></td>' + (admin ? '<td>' + esc(o.pharmacyName || pharmName(o.pharmacyId)) + '</td>' : "") +
           '<td>' + esc(o.items) + '</td><td>' + money(o.total) + '</td><td>' + esc(o.date) + '</td>' +
+          '<td>' + esc(o.deliveryAddress) + (o.deliveryPhone ? '<br><span class="hint">' + esc(o.deliveryPhone) + '</span>' : "") + '<br><span class="hint">' + esc(o.paymentMethod) + ' · ' + esc(o.paymentStatus) + '</span></td>' +
           '<td><label class="sr" for="os-' + o.id + '">Status for order ' + o.id + '</label><select id="os-' + o.id + '" data-act="order-status" data-id="' + o.id + '">' +
           ORDER_STATUSES.map(function (s) { return '<option' + (s === o.status ? " selected" : "") + '>' + s + '</option>'; }).join("") + '</select></td></tr>';
       }).join("") : '<tr><td colspan="' + cols + '" class="empty">' + (scopedOrders().length ? "No orders match your search." : "No orders yet.") + '</td></tr>') + '</tbody></table></div>';
@@ -743,6 +769,14 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
     setSidebar(false);
     render();
     window.scrollTo(0, 0);
+    if (current === "dashboard" || current === "orders") {
+      var requestedView = current;
+      loadOrders().then(function () {
+        if (session && current === requestedView) render();
+      }).catch(function (error) {
+        toast(error.message || "Orders could not be refreshed.");
+      });
+    }
   }
 
   /* ===== Medicine forms ===== */
@@ -937,7 +971,19 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
     var s = e.target.closest('[data-act="order-status"]'); if (!s) return;
     var o = byId(db.orders, Number(s.getAttribute("data-id")));
     if (!o || !owns(o)) { render(); return; }
-    o.status = s.value; save(); toast("Order #" + o.id + " marked " + o.status.toLowerCase() + ".");
+    var previousStatus = o.status;
+    s.disabled = true;
+    adminRequest({ action: "order-status-update", order_id: o.id, status: s.value })
+      .then(async function () {
+        await loadOrders();
+        render();
+        toast("Order #" + (o.orderNumber || o.id) + " status updated.");
+      })
+      .catch(function (error) {
+        s.value = previousStatus;
+        s.disabled = false;
+        toast(error.message || "Could not update the order status.");
+      });
   });
 
   /* ===== Sidebar (mobile) ===== */
@@ -970,6 +1016,7 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
         await loadPharmacies();
         session = { role: "admin", name: result.user.name };
         await loadMedicines();
+        await loadOrders();
         await loadSupport();
       } else if (result.user.role === "pharmacist") {
         session = { role: "pharmacist", pharmacyId: Number(result.user.pharmacy_id) };
@@ -983,6 +1030,7 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
           status: "Active"
         }];
         await loadMedicines();
+        await loadOrders();
       } else {
         throw new Error("This account does not have dashboard access.");
       }
@@ -1009,6 +1057,15 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
     showApp(false);
   });
 
+  window.setInterval(function () {
+    if (!session || (current !== "dashboard" && current !== "orders")) return;
+    loadOrders().then(function () {
+      if (session && (current === "dashboard" || current === "orders")) render();
+    }).catch(function (error) {
+      toast(error.message || "Orders could not be refreshed.");
+    });
+  }, 30000);
+
   async function restoreSession() {
     try {
       var result = await adminRequest({ action: "session" });
@@ -1020,6 +1077,7 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
         await loadPharmacies();
         session = { role: "admin", name: result.user.name };
         await loadMedicines();
+        await loadOrders();
         await loadSupport();
       } else if (result.user.role === "pharmacist") {
         session = { role: "pharmacist", pharmacyId: Number(result.user.pharmacy_id) };
@@ -1033,6 +1091,7 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
           status: "Active"
         }];
         await loadMedicines();
+        await loadOrders();
       } else {
         showApp(false);
         return;

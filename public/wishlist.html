@@ -173,7 +173,7 @@ footer p{margin:.2rem 0}
         <p style="margin:1rem 0 0"><a class="btn btn-solid" href="home.html#medicines">Continue shopping</a></p>
       </div>
 
-      <p class="note">Names, categories and prices are sample demonstration data, and availability is not verified. Your saved list is kept in this browser only.</p>
+      <p class="note">Prices and availability can change. Please verify both with the selected pharmacy before ordering.</p>
     </section>
   </div>
 </main>
@@ -190,39 +190,10 @@ footer p{margin:.2rem 0}
 <script>
 (function () {
   "use strict";
-
-  /* Same sample medicines (and ids) as the home page. Only ids are saved in the wishlist;
-     details are looked up here, so nothing is copied into the saved list. */
-  var MEDICINES = [
-    { id: 1, name: "Paracetamol 500 mg", category: "Pain & Fever", price: 25 },
-    { id: 2, name: "Cetirizine 10 mg", category: "Allergy", price: 40 },
-    { id: 3, name: "Vitamin C Tablets", category: "Supplements", price: 120 },
-    { id: 4, name: "ORS Sachet", category: "Hydration", price: 20 },
-    { id: 5, name: "Ibuprofen 400 mg", category: "Pain & Fever", price: 35 },
-    { id: 6, name: "Antacid Chewable Tablets", category: "Digestive Care", price: 60 },
-    { id: 7, name: "Multivitamin Tablets", category: "Supplements", price: 180 },
-    { id: 8, name: "Antiseptic Solution", category: "First Aid", price: 85 }
-  ];
-
-  /* Simulated login shared with the homepage and order page; not real authentication. */
-  var ACC_KEY = "pt_demo_accounts", SESSION_KEY = "pt_demo_session", SAMPLE_KEY = "pt_demo_sample";
-  function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
-  function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* blocked */ } }
-  function drop(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
-  function getUser() {
-    var p = read(SESSION_KEY), all = read(ACC_KEY);
-    if (p && all && all[p]) return { name: all[p].name, key: p };
-    if (read(SAMPLE_KEY) === true) return { name: "Rahul Sharma", key: "sample" };
-    return null;
-  }
-  function wishKey(u) { return "pt_wishlist:" + u.key; }
-  function getWish(u) {
-    var a = read(wishKey(u));
-    if (a === null && u.key === "sample") { a = [1, 3, 4]; write(wishKey(u), a); }   // sample customer starts with 3 saved items
-    return Array.isArray(a) ? a : [];
-  }
-
   var $ = function (id) { return document.getElementById(id); };
+  var currentUser = null, medicines = [], toastTimer = null;
+  var CART_KEY = "pharmatrack_cart_db_v1", MAX_QTY = 10;
+
   function h(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -230,7 +201,6 @@ footer p{margin:.2rem 0}
     return n;
   }
   var money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
-  var CART_KEY = "pharmatrack_cart_v1", MAX_QTY = 10, toastTimer = null;
   function toast(m) {
     var t = $("toast");
     t.textContent = m; t.classList.add("show");
@@ -238,20 +208,33 @@ footer p{margin:.2rem 0}
     toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2600);
   }
 
+  async function request(url, options) {
+    var response = await fetch(url, options);
+    var data = await response.json();
+    if (!response.ok) throw new Error(data.message || "The request could not be completed.");
+    return data;
+  }
+  function authRequest(data) {
+    return request("../api/auth.php", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify(data)
+    });
+  }
+  function apiWishlist(method, medicineId) {
+    var options = { method: method, credentials: "same-origin", headers: { "Accept": "application/json" } };
+    if (medicineId) {
+      options.headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify({ medicine_id: medicineId });
+    }
+    return request("../api/wishlist.php", options);
+  }
+
   function readCart() {
     try {
       var data = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
-      if (!Array.isArray(data)) throw new Error("Cart data is not a list.");
-      var cart = [];
-      data.forEach(function (line) {
-        var id = Number(line && line.id), qty = Math.floor(Number(line && line.qty));
-        if (MEDICINES.some(function (m) { return m.id === id; }) && qty > 0) {
-          var existing = cart.filter(function (item) { return item.id === id; })[0];
-          if (existing) existing.qty = Math.min(MAX_QTY, existing.qty + qty);
-          else cart.push({ id: id, qty: Math.min(MAX_QTY, qty) });
-        }
-      });
-      return cart;
+      return Array.isArray(data) ? data : null;
     } catch (e) {
       return null;
     }
@@ -259,16 +242,28 @@ footer p{margin:.2rem 0}
   function renderCartBadge() {
     var cart = readCart();
     if (!cart) return;
-    var count = cart.reduce(function (sum, line) { return sum + line.qty; }, 0);
+    var count = cart.reduce(function (sum, line) {
+      var qty = Math.floor(Number(line && line.qty));
+      return sum + (Number.isFinite(qty) && qty > 0 ? qty : 0);
+    }, 0);
     $("cart-count").textContent = count;
     $("cart-btn").setAttribute("aria-label", "Cart, " + count + (count === 1 ? " item" : " items"));
   }
   function addToCart(medicine) {
+    var available = medicine.stock > 0 && medicine.pharmacy_count > 0
+      && medicine.price !== null && !medicine.requires_prescription;
+    if (!available) {
+      toast(medicine.requires_prescription
+        ? "Prescription verification is required before ordering this medicine."
+        : "This medicine is currently unavailable.");
+      return;
+    }
     var cart = readCart();
     if (!cart) { toast("Could not read your cart. Check browser storage and reload the page."); return; }
-    var line = cart.filter(function (item) { return item.id === medicine.id; })[0];
-    if (line && line.qty >= MAX_QTY) { toast("Maximum " + MAX_QTY + " of " + medicine.name + " per order."); return; }
-    if (line) line.qty += 1;
+    var line = cart.filter(function (item) { return Number(item && item.id) === medicine.id; })[0];
+    var limit = Math.min(MAX_QTY, medicine.stock);
+    if (line && Number(line.qty) >= limit) { toast("Maximum " + limit + " of " + medicine.name + " per order."); return; }
+    if (line) line.qty = Number(line.qty) + 1;
     else cart.push({ id: medicine.id, qty: 1 });
     try {
       localStorage.setItem(CART_KEY, JSON.stringify(cart));
@@ -277,36 +272,31 @@ footer p{margin:.2rem 0}
       return;
     }
     renderCartBadge();
-    toast(medicine.name + " added to cart (demo).");
+    toast(medicine.name + " added to cart.");
   }
 
-  /* ---------- Render ---------- */
   function render(focusHeading) {
-    var u = getUser();
-    $("guest-auth").classList.toggle("hidden", !!u);
-    $("account-menu").classList.toggle("hidden", !u);
-    $("gate").hidden = !!u;
-    $("list-view").hidden = !u;
-    if (!u) {
+    var loggedIn = !!currentUser;
+    $("guest-auth").classList.toggle("hidden", loggedIn);
+    $("account-menu").classList.toggle("hidden", !loggedIn);
+    $("gate").hidden = loggedIn;
+    $("list-view").hidden = !loggedIn;
+    if (!loggedIn) {
       closeMenu(false);
       $("wish-count").textContent = "0";
       document.title = "Log in | PharmaTrack";
       return;
     }
     document.title = "My Wishlist | PharmaTrack";
-    $("account-name").textContent = u.name.split(" ")[0];
-
-    var ids = getWish(u);
-    var meds = ids.map(function (id) { return MEDICINES.filter(function (m) { return m.id === id; })[0]; }).filter(Boolean);
-    $("wish-count").textContent = meds.length;
-    $("wish-link").setAttribute("aria-label", "Wishlist, " + meds.length + " items");
-    $("wish-sub").textContent = meds.length === 0 ? "Nothing saved yet."
-      : meds.length + (meds.length === 1 ? " medicine saved" : " medicines saved");
-    $("wish-empty").classList.toggle("hidden", meds.length > 0);
-
+    $("account-name").textContent = currentUser.name.split(" ")[0];
+    $("wish-count").textContent = medicines.length;
+    $("wish-link").setAttribute("aria-label", "Wishlist, " + medicines.length + " items");
+    $("wish-sub").textContent = medicines.length === 0 ? "Nothing saved yet."
+      : medicines.length + (medicines.length === 1 ? " medicine saved" : " medicines saved");
+    $("wish-empty").classList.toggle("hidden", medicines.length > 0);
     var grid = $("wish-grid");
     grid.textContent = "";
-    meds.forEach(function (m) {
+    medicines.forEach(function (m) {
       var card = h("article", "card med");
       var img = h("div", "med-img");
       img.setAttribute("role", "img");
@@ -315,24 +305,36 @@ footer p{margin:.2rem 0}
       card.appendChild(img);
       card.appendChild(h("h3", null, m.name));
       card.appendChild(h("p", "muted", m.category));
-      var price = h("p", "price", money.format(m.price) + " ");
-      price.appendChild(h("small", null, "sample price"));
+      var price = h("p", "price", m.price === null ? "Price unavailable" : money.format(m.price) + " ");
+      if (m.price !== null) price.appendChild(h("small", null, "from active pharmacies"));
       card.appendChild(price);
-      card.appendChild(h("span", "tag", "Demo data \u00b7 availability not real"));
+      var available = m.stock > 0 && m.pharmacy_count > 0 && m.price !== null && !m.requires_prescription;
+      card.appendChild(h("span", "tag", m.requires_prescription
+        ? "Prescription verification required"
+        : available
+          ? m.stock + " in stock across " + m.pharmacy_count + (m.pharmacy_count === 1 ? " pharmacy" : " pharmacies")
+          : "No active pharmacy stock"));
       var act = h("div", "actions");
       var add = h("button", "btn btn-solid", "Add to Cart");
       add.type = "button";
+      add.disabled = !available;
       add.addEventListener("click", function () {
         addToCart(m);
       });
       var rem = h("button", "btn", "Remove from Wishlist");
       rem.type = "button";
       rem.setAttribute("aria-label", "Remove " + m.name + " from wishlist");
-      rem.addEventListener("click", function () {
-        var cur = getWish(u).filter(function (id) { return id !== m.id; });
-        write(wishKey(u), cur);
-        render(true);
-        toast(m.name + " removed from your wishlist.");
+      rem.addEventListener("click", async function () {
+        rem.disabled = true;
+        try {
+          await apiWishlist("DELETE", m.id);
+          medicines = medicines.filter(function (item) { return item.id !== m.id; });
+          render(true);
+          toast(m.name + " removed from your wishlist.");
+        } catch (error) {
+          rem.disabled = false;
+          toast(error.message);
+        }
       });
       act.appendChild(add); act.appendChild(rem);
       card.appendChild(act);
@@ -341,7 +343,6 @@ footer p{margin:.2rem 0}
     if (focusHeading) $("wish-h").focus({ preventScroll: true });
   }
 
-  /* ---------- Account dropdown ---------- */
   var btn = $("account-btn"), list = $("account-list"), wrap = $("account-menu");
   function items() { return Array.prototype.slice.call(list.querySelectorAll('[role="menuitem"]')); }
   function openMenu(focusFirst) {
@@ -365,7 +366,6 @@ footer p{margin:.2rem 0}
   });
   document.addEventListener("click", function (e) { if (!wrap.contains(e.target)) closeMenu(false); });
 
-  /* ---------- Mobile menu ---------- */
   var nav = $("main-nav"), toggle = $("menu-toggle"), icon = $("menu-icon");
   function setMobileMenu(open) {
     nav.classList.toggle("open", open);
@@ -376,21 +376,45 @@ footer p{margin:.2rem 0}
   toggle.addEventListener("click", function () { setMobileMenu(!nav.classList.contains("open")); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") setMobileMenu(false); });
 
-  /* ---------- Other controls ---------- */
-  $("logout-btn").addEventListener("click", function () {
+  $("logout-btn").addEventListener("click", async function () {
     closeMenu(false); setMobileMenu(false);
-    drop(SESSION_KEY); drop(SAMPLE_KEY);
-    render(false);
-    toast("You have been logged out.");
+    try {
+      await authRequest({ action: "logout" });
+      currentUser = null;
+      medicines = [];
+      render(false);
+      toast("You have been logged out.");
+    } catch (error) {
+      toast(error.message);
+    }
   });
   window.addEventListener("storage", function (e) {
     if (e.key === CART_KEY) renderCartBadge();
-    render(false);
   });
 
-  $("year").textContent = new Date().getFullYear();
-  renderCartBadge();
-  render(false);
+  async function initialize() {
+    $("year").textContent = new Date().getFullYear();
+    renderCartBadge();
+    try {
+      var session = await authRequest({ action: "session" });
+      if (!session.authenticated) {
+        render(false);
+        return;
+      }
+      currentUser = session.user;
+      var wishlist = await apiWishlist("GET");
+      medicines = wishlist.medicines;
+      render(false);
+    } catch (error) {
+      $("gate").hidden = true;
+      $("list-view").hidden = false;
+      $("wish-sub").textContent = error.message || "Your wishlist could not be loaded.";
+      $("wish-grid").textContent = "";
+      $("wish-empty").classList.add("hidden");
+      toast(error.message || "Your wishlist could not be loaded.");
+    }
+  }
+  initialize();
 })();
 </script>
 </body>

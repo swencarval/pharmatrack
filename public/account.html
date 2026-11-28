@@ -182,15 +182,13 @@ footer p{margin:.2rem 0}
   function authProblemMessage() {
     return "Could not reach the server. Please try again.";
   }
-  function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
-
   var user;
   try {
     var authResult;
     if (location.protocol === "file:") {
       authResult = await window.PharmaTrackFileAuth.post({ action: "session" });
     } else {
-      var response = await fetch("../auth.php", {
+      var response = await fetch("../api/auth.php", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },
@@ -220,7 +218,19 @@ footer p{margin:.2rem 0}
     n.textContent = value || emptyText;
     n.classList.toggle("empty", !value);
   }
-  var wishCount = (read("pt_wishlist:" + user.phone) || []).length;
+  var wishCount = 0;
+  try {
+    var wishlistResponse = await fetch("../api/wishlist.php", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { "Accept": "application/json" }
+    });
+    var wishlistData = await wishlistResponse.json();
+    if (!wishlistResponse.ok) throw new Error(wishlistData.message || "Could not load your wishlist.");
+    wishCount = wishlistData.medicines.length;
+  } catch (error) {
+    toast(error && error.message ? error.message : "Could not load your wishlist.");
+  }
   var created = user.created ? new Date(user.created) : null;
   var createdText = created && !isNaN(created) ? created.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : "";
 
@@ -275,9 +285,13 @@ footer p{margin:.2rem 0}
 
   /* ----- placeholders for pages that are not built yet ----- */
   function soon(msg) { return function (e) { e.preventDefault(); closeMenu(false); toast(msg); }; }
-  var wishSoon = soon("Wishlist page coming soon. You have " + wishCount + " saved.");
-  $("wish-btn").addEventListener("click", wishSoon);
-  $("menu-wishlist").addEventListener("click", wishSoon);
+  function openWishlist(e) {
+    e.preventDefault();
+    closeMenu(false);
+    window.location.href = "wishlist.html";
+  }
+  $("wish-btn").addEventListener("click", openWishlist);
+  $("menu-wishlist").addEventListener("click", openWishlist);
   $("menu-support").addEventListener("click", soon("Customer Support page coming soon."));
   $("cart-btn").addEventListener("click", soon("Cart page coming soon."));
 })();

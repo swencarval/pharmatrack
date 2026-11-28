@@ -466,6 +466,14 @@ a{color:inherit;text-decoration:none}
 <dialog class="dlg cart-dlg" id="cart-dialog" aria-labelledby="cart-title">
   <h2 id="cart-title">Your Cart</h2>
   <p class="muted" id="cart-status" aria-live="polite"></p>
+  <div class="field">
+    <label for="delivery-address">Delivery address</label>
+    <textarea id="delivery-address" rows="3" maxlength="500" placeholder="Leave blank to use the address on your account"></textarea>
+  </div>
+  <div class="field">
+    <label for="delivery-phone">Delivery phone (optional)</label>
+    <input id="delivery-phone" type="tel" maxlength="20" autocomplete="tel">
+  </div>
   <ul class="cart-items" id="cart-items"></ul>
   <p class="cart-total" id="cart-total"></p>
   <fieldset class="payment-method">
@@ -481,7 +489,8 @@ a{color:inherit;text-decoration:none}
 <dialog class="dlg order-success" id="order-success" aria-labelledby="order-success-title">
   <span class="success-icon" role="img" aria-label="Success">&#10003;</span>
   <h2 id="order-success-title">Order Placed!</h2>
-  <p class="muted">Your demo order has been placed with Cash on Delivery.</p>
+  <p class="muted" id="order-success-message">Your order has been placed with Cash on Delivery.</p>
+  <p><a class="btn" id="order-track-link" href="order.html#/orders">Track this order</a></p>
   <div class="dlg-actions"><button type="button" class="btn btn-solid" id="order-success-close">Continue shopping</button></div>
 </dialog>
 
@@ -497,6 +506,7 @@ a{color:inherit;text-decoration:none}
   var CART_KEY = "pharmatrack_cart_db_v1";
   var MAX_QTY = 10;
   var toastTimer = null;
+  var selectedPharmacies = {};
 
   var $ = function (id) { return document.getElementById(id); };
   var els = {
@@ -506,6 +516,7 @@ a{color:inherit;text-decoration:none}
     medicineDetailsDialog: $("medicine-details-dialog"), medicineDetailsList: $("medicine-details-list"),
     cartTotal: $("cart-total"), cartClose: $("cart-close"), placeOrder: $("place-order"),
     orderSuccess: $("order-success"), orderSuccessClose: $("order-success-close"),
+    orderSuccessMessage: $("order-success-message"), orderTrackLink: $("order-track-link"),
     form: $("search-form"), input: $("med-search"), error: $("search-error"),
     suggest: $("suggest"), grid: $("med-grid"), empty: $("med-empty"),
     clear: $("clear-search"), heading: $("med-h"), status: $("med-status"), toast: $("toast"), year: $("year")
@@ -573,6 +584,19 @@ a{color:inherit;text-decoration:none}
     return true;
   }
 
+  function cartPharmacies(cart) {
+    return cart.map(function (line) {
+      var medicine = MEDICINES.find(function (item) { return item.id === line.id; });
+      return {
+        line: line,
+        medicine: medicine,
+        pharmacies: medicine && !medicine.requiresPrescription
+          ? medicine.pharmacies.filter(function (pharmacy) { return pharmacy.stock >= line.qty; })
+          : []
+      };
+    });
+  }
+
   function renderCart() {
     var cart = readCart();
     els.cartItems.textContent = "";
@@ -594,11 +618,25 @@ a{color:inherit;text-decoration:none}
       els.cartTotal.textContent = "";
       return;
     }
-    els.cartStatus.textContent = "Prices are from active pharmacy listings. Confirm availability with the pharmacy.";
-    cart.forEach(function (line) {
-      var medicine = MEDICINES.find(function (m) { return m.id === line.id; });
-      if (!medicine) return;
-      var lineTotal = (medicine.price || 0) * line.qty;
+    var lines = cartPharmacies(cart);
+    var blockedLines = lines.filter(function (item) { return !item.pharmacies.length; });
+    els.placeOrder.disabled = lines.length === blockedLines.length;
+    els.cartStatus.textContent = blockedLines.length
+      ? "Unavailable or prescription-only items are shown below. Available items can still be ordered; remove or adjust blocked items."
+      : "Items may be fulfilled by different pharmacies; each pharmacy receives its own order.";
+    lines.forEach(function (cartItem) {
+      var line = cartItem.line, medicine = cartItem.medicine;
+      var medicineName = medicine ? medicine.name : "Unavailable medicine";
+      var inventory = null;
+      if (cartItem.pharmacies.length) {
+        var pharmacyId = Number(selectedPharmacies[medicine.id]);
+        inventory = cartItem.pharmacies.find(function (item) { return item.pharmacyId === pharmacyId; });
+        if (!inventory) {
+          inventory = cartItem.pharmacies[0];
+          selectedPharmacies[medicine.id] = inventory.pharmacyId;
+        }
+      }
+      var lineTotal = inventory ? inventory.price * line.qty : 0;
       total += lineTotal;
       var row = document.createElement("li");
       row.className = "cart-line";
@@ -606,18 +644,36 @@ a{color:inherit;text-decoration:none}
       var title = document.createElement("a");
       title.className = "cart-line-title";
       title.href = "#medicines";
-      title.textContent = medicine.name;
+      title.textContent = medicineName;
       details.appendChild(title);
       var price = document.createElement("p");
       price.className = "muted";
-      price.textContent = medicine.price == null ? "Price unavailable" : money.format(medicine.price) + " each";
+      price.textContent = inventory
+        ? money.format(inventory.price) + " each · " + inventory.name
+        : medicine && medicine.requiresPrescription
+          ? "Prescription verification required; this medicine cannot be ordered online yet."
+          : "No pharmacy has enough stock for this quantity.";
       details.appendChild(price);
+      if (inventory && cartItem.pharmacies.length > 1) {
+        var pharmacyLabel = h("label", "muted", "Fulfilment pharmacy ");
+        var pharmacySelect = document.createElement("select");
+        pharmacySelect.setAttribute("data-pharmacy-medicine-id", medicine.id);
+        cartItem.pharmacies.forEach(function (pharmacy) {
+          var option = document.createElement("option");
+          option.value = pharmacy.pharmacyId;
+          option.textContent = pharmacy.name + " — " + money.format(pharmacy.price);
+          pharmacySelect.appendChild(option);
+        });
+        pharmacySelect.value = String(inventory.pharmacyId);
+        pharmacyLabel.appendChild(pharmacySelect);
+        details.appendChild(pharmacyLabel);
+      }
       var controls = document.createElement("div");
       controls.className = "cart-qty";
       var decrease = document.createElement("button");
       decrease.type = "button";
       decrease.textContent = "−";
-      decrease.setAttribute("aria-label", line.qty === 1 ? "Remove " + medicine.name + " from cart" : "Remove one " + medicine.name);
+      decrease.setAttribute("aria-label", line.qty === 1 ? "Remove " + medicineName + " from cart" : "Remove one " + medicineName);
       decrease.setAttribute("data-cart-action", "decrease");
       decrease.setAttribute("data-id", line.id);
       var quantity = document.createElement("span");
@@ -626,8 +682,8 @@ a{color:inherit;text-decoration:none}
       var increase = document.createElement("button");
       increase.type = "button";
       increase.textContent = "+";
-      increase.setAttribute("aria-label", "Add one " + medicine.name);
-      increase.disabled = line.qty >= Math.min(MAX_QTY, medicine.stock);
+      increase.setAttribute("aria-label", "Add one " + medicineName);
+      increase.disabled = !inventory || line.qty >= Math.min(MAX_QTY, medicine.stock);
       increase.setAttribute("data-cart-action", "increase");
       increase.setAttribute("data-id", line.id);
       controls.appendChild(decrease);
@@ -635,7 +691,7 @@ a{color:inherit;text-decoration:none}
       controls.appendChild(increase);
       var amount = document.createElement("strong");
       amount.className = "cart-line-total";
-      amount.textContent = "₹" + lineTotal;
+      amount.textContent = inventory ? money.format(lineTotal) : "Unavailable";
       row.appendChild(details);
       row.appendChild(controls);
       row.appendChild(amount);
@@ -649,6 +705,10 @@ a{color:inherit;text-decoration:none}
     if (!medicine) return;
     if (medicine.pharmacyCount < 1 || medicine.stock < 1 || medicine.price == null) {
       showToast("This medicine is not currently available from an active pharmacy.");
+      return;
+    }
+    if (medicine.requiresPrescription) {
+      showToast("Prescription verification is not available yet, so this medicine cannot be ordered online.");
       return;
     }
     var cart = readCart();
@@ -772,7 +832,7 @@ a{color:inherit;text-decoration:none}
   function renderCards(results) {
     els.grid.innerHTML = results.map(function (m) {
       var n = escapeHtml(m.name);
-      var available = m.pharmacyCount > 0 && m.stock > 0 && m.price != null;
+      var available = m.pharmacyCount > 0 && m.stock > 0 && m.price != null && !m.requiresPrescription;
       var details = [m.strength, m.dosageForm, m.manufacturer].filter(Boolean).map(escapeHtml).join(" · ");
       var description = m.description ? '<p class="muted">' + escapeHtml(m.description) + '</p>' : '';
       var price = m.price == null ? "Price unavailable" : money.format(m.price);
@@ -784,7 +844,11 @@ a{color:inherit;text-decoration:none}
         '<p class="muted">' + escapeHtml(m.category) + '</p>' +
         description +
         '<p class="price">' + escapeHtml(price) + (m.price == null ? '' : ' <small>from active pharmacies</small>') + '</p>' +
-        '<span class="tag">' + (available ? escapeHtml(m.stock + ' in stock across ' + m.pharmacyCount + (m.pharmacyCount === 1 ? ' pharmacy' : ' pharmacies')) : 'No active pharmacy stock') + '</span>' +
+        '<span class="tag">' + (m.requiresPrescription
+          ? 'Prescription verification required'
+          : available
+            ? escapeHtml(m.stock + ' in stock across ' + m.pharmacyCount + (m.pharmacyCount === 1 ? ' pharmacy' : ' pharmacies'))
+            : 'No active pharmacy stock') + '</span>' +
         '<div class="med-actions">' +
           '<button class="btn btn-outline" type="button" data-action="details" data-id="' + m.id + '">More details</button>' +
           '<button class="btn btn-solid" type="button" data-action="add" data-id="' + m.id + '"' + (available ? '' : ' disabled') + '>Add to Cart</button>' +
@@ -868,7 +932,7 @@ a{color:inherit;text-decoration:none}
     els.cartDialog.showModal();
   });
   els.cartClose.addEventListener("click", function () { els.cartDialog.close(); });
-  els.placeOrder.addEventListener("click", function () {
+  els.placeOrder.addEventListener("click", async function () {
     var cart = readCart();
     if (!cart) {
       showToast("Could not read your cart. Check browser storage and reload the page.");
@@ -879,13 +943,80 @@ a{color:inherit;text-decoration:none}
       renderCart();
       return;
     }
-    if (!saveCart([])) return;
-    refreshCartBadge([]);
-    renderCart();
-    els.cartDialog.close();
-    els.orderSuccess.showModal();
+    var cartLines = cartPharmacies(cart);
+    var orderableLines = cartLines.filter(function (item) {
+      return item.medicine && item.pharmacies.some(function (pharmacy) {
+        return pharmacy.pharmacyId === Number(selectedPharmacies[item.medicine.id]);
+      });
+    });
+    if (!orderableLines.length) {
+      renderCart();
+      showToast("There are no orderable items in your cart. Remove prescription-only items or adjust quantities.");
+      return;
+    }
+    els.placeOrder.disabled = true;
+    try {
+      var response = await fetch("../api/orders.php", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({
+          payment_method: "Cash on Delivery",
+          delivery_address: $("delivery-address").value.trim(),
+          delivery_phone: $("delivery-phone").value.trim(),
+          items: orderableLines.map(function (item) {
+            return {
+              medicine_id: item.line.id,
+              quantity: item.line.qty,
+              pharmacy_id: Number(selectedPharmacies[item.line.id])
+            };
+          })
+        })
+      });
+      var result = await response.json();
+      if (!response.ok) {
+        if (response.status === 401) {
+          showToast("Please sign in before placing your order.");
+          window.location.href = "login.html?return=checkout";
+          return;
+        }
+        throw new Error(result.message || "Your order could not be placed.");
+      }
+      var orders = result.orders || (result.order_id ? [{
+        order_id: result.order_id,
+        total_amount: result.total_amount
+      }] : []);
+      if (!orders.length) throw new Error("The order was saved, but the server did not return its order number.");
+      var orderedMedicineIds = {};
+      orderableLines.forEach(function (item) { orderedMedicineIds[item.line.id] = true; });
+      var remainingCart = cart.filter(function (item) { return !orderedMedicineIds[item.id]; });
+      if (!saveCart(remainingCart)) return;
+      orderableLines.forEach(function (item) { delete selectedPharmacies[item.line.id]; });
+      refreshCartBadge(remainingCart);
+      renderCart();
+      els.cartDialog.close();
+      els.orderSuccessMessage.textContent = orders.length === 1
+        ? "Order " + orders[0].order_id + " was placed successfully with Cash on Delivery."
+        : orders.length + " orders (" + orders.map(function (order) { return order.order_id; }).join(", ") + ") were placed successfully with Cash on Delivery.";
+      if (remainingCart.length) {
+        els.orderSuccessMessage.textContent += " Unavailable items were left in your cart.";
+      }
+      els.orderTrackLink.href = orders.length === 1
+        ? "order.html#/orders/" + encodeURIComponent(orders[0].order_id)
+        : "order.html#/orders";
+      els.orderSuccess.showModal();
+    } catch (error) {
+      showToast(error && error.message ? error.message : "Your order could not be placed.");
+      els.placeOrder.disabled = false;
+    }
   });
   els.orderSuccessClose.addEventListener("click", function () { els.orderSuccess.close(); });
+  els.cartItems.addEventListener("change", function (e) {
+    var select = e.target.closest("select[data-pharmacy-medicine-id]");
+    if (!select) return;
+    selectedPharmacies[Number(select.getAttribute("data-pharmacy-medicine-id"))] = Number(select.value);
+    renderCart();
+  });
   els.cartItems.addEventListener("click", function (e) {
     var button = e.target.closest("button[data-cart-action]");
     if (!button) return;
@@ -950,6 +1081,7 @@ a{color:inherit;text-decoration:none}
           price: medicine.price == null ? null : Number(medicine.price),
           stock: Number(medicine.stock || 0),
           pharmacyCount: Number(medicine.pharmacy_count || 0),
+          requiresPrescription: Number(medicine.requires_prescription) === 1,
           pharmacies: Array.isArray(medicine.pharmacies) ? medicine.pharmacies.map(function (pharmacy) {
             return {
               pharmacyId: Number(pharmacy.pharmacy_id),
@@ -1668,7 +1800,7 @@ a{color:inherit;text-decoration:none}
 </script>
 <script src="../file-auth.js"></script>
 <script>
-/* ===== Customer authentication and browser-local wishlist ===== */
+/* ===== Customer authentication and wishlist ===== */
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
@@ -1682,7 +1814,7 @@ a{color:inherit;text-decoration:none}
     fName: $("a-name"), fEmail: $("a-email"), fPhone: $("a-phone"), fAddr: $("a-address"), fPass: $("a-pass"), fPass2: $("a-pass2"),
     accDlg: $("account-dialog")
   };
-  var mode = "login", toastTimer = null, currentUser = null;
+  var mode = "login", toastTimer = null, currentUser = null, wishlistIds = [];
   if (location.protocol === "file:") {
     $("auth-storage-note").textContent = "File mode: accounts are saved only in this browser and are not available to admins.";
   }
@@ -1698,7 +1830,42 @@ a{color:inherit;text-decoration:none}
   }
   function getUser() { return currentUser; }
   function wishKey(u) { return "pt_wishlist:" + u.phone; }
-  function getWish() { var u = getUser(); if (!u) return []; var a = read(wishKey(u)); return Array.isArray(a) ? a : []; }
+  function getWish() {
+    var u = getUser();
+    if (!u) return [];
+    if (location.protocol !== "file:") return wishlistIds;
+    var a = read(wishKey(u));
+    return Array.isArray(a) ? a : [];
+  }
+  async function refreshWishlist() {
+    if (!currentUser || location.protocol === "file:") return;
+    var response = await fetch("../api/wishlist.php", {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { "Accept": "application/json" }
+    });
+    var result = await response.json();
+    if (!response.ok) throw new Error(result.message || "Could not load your wishlist.");
+    wishlistIds = result.medicines.map(function (medicine) { return Number(medicine.id); });
+  }
+  async function loadWishlistOrNotify() {
+    try {
+      await refreshWishlist();
+    } catch (error) {
+      wishlistIds = [];
+      showToast(error && error.message ? error.message : "Could not load your wishlist.");
+    }
+  }
+  async function saveWishlistMedicine(method, medicineId) {
+    var response = await fetch("../api/wishlist.php", {
+      method: method,
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({ medicine_id: medicineId })
+    });
+    var result = await response.json();
+    if (!response.ok) throw new Error(result.message || "Could not update your wishlist.");
+  }
   function syncPresentationSession(user) {
     try {
       if (user) {
@@ -1720,7 +1887,7 @@ a{color:inherit;text-decoration:none}
     if (location.protocol === "file:") {
       return window.PharmaTrackFileAuth.post(data);
     }
-    var response = await fetch("../auth.php", {
+    var response = await fetch("../api/auth.php", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
@@ -1797,6 +1964,7 @@ a{color:inherit;text-decoration:none}
     }
     currentUser = loggedIn.data.user;
     syncPresentationSession(currentUser);
+    await loadWishlistOrNotify();
     finish("Welcome, " + currentUser.name + "! Your account is ready.");
   }
   async function doLogin() {
@@ -1807,6 +1975,7 @@ a{color:inherit;text-decoration:none}
     if (!result.ok) return showResultError(result);
     currentUser = result.data.user;
     syncPresentationSession(currentUser);
+    await loadWishlistOrNotify();
     finish("Welcome back, " + currentUser.name + ".");
   }
   function finish(message) {
@@ -1880,6 +2049,7 @@ a{color:inherit;text-decoration:none}
       return toast(error && error.message ? error.message : authProblemMessage());
     }
     currentUser = null;
+    wishlistIds = [];
     syncPresentationSession(null);
     render(); toast("You have been logged out.");
   }
@@ -1895,14 +2065,29 @@ a{color:inherit;text-decoration:none}
   el.wishBtn.addEventListener("click", openWishlist);
   if (el.menuWish) el.menuWish.addEventListener("click", openWishlist);
   el.grid.addEventListener("click", function (e) {
-    var b = e.target.closest('button[data-action="wish"]');
-    if (!b) return;
-    var u = getUser();
-    if (!u) { openDialog("login", "Please log in to save medicines to your wishlist."); return; }
-    var id = Number(b.getAttribute("data-id")), a = getWish(), i = a.indexOf(id);
-    if (i === -1) a.push(id); else a.splice(i, 1);   // an id is stored once: no duplicates
-    write(wishKey(u), a); render();
-    toast(i === -1 ? "Saved to your wishlist." : "Removed from your wishlist.");
+    (async function () {
+      var b = e.target.closest('button[data-action="wish"]');
+      if (!b) return;
+      var u = getUser();
+      if (!u) { openDialog("login", "Please log in to save medicines to your wishlist."); return; }
+      var id = Number(b.getAttribute("data-id")), a = getWish(), i = a.indexOf(id);
+      b.disabled = true;
+      try {
+        if (location.protocol === "file:") {
+          if (i === -1) a.push(id); else a.splice(i, 1);
+          if (!write(wishKey(u), a)) throw new Error("Could not save your wishlist in browser storage.");
+        } else {
+          await saveWishlistMedicine(i === -1 ? "POST" : "DELETE", id);
+          if (i === -1) wishlistIds.push(id);
+          else wishlistIds = wishlistIds.filter(function (savedId) { return savedId !== id; });
+        }
+        render();
+        toast(i === -1 ? "Saved to your wishlist." : "Removed from your wishlist.");
+      } catch (error) {
+        b.disabled = false;
+        toast(error.message);
+      }
+    })();
   });
   new MutationObserver(refreshHearts).observe(el.grid, { childList: true });
 
@@ -1916,6 +2101,8 @@ a{color:inherit;text-decoration:none}
       if (!result.ok) throw new Error(result.data.message || "Session check failed.");
       currentUser = result.data.authenticated ? result.data.user : null;
       syncPresentationSession(currentUser);
+      wishlistIds = [];
+      if (currentUser) await loadWishlistOrNotify();
       if (q.get("logout") === "1" && currentUser) await logout();
       else render();
       if (q.get("login") === "1" && !getUser()) openDialog("login", "Please log in to continue.");

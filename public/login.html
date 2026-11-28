@@ -321,7 +321,7 @@ main{flex:1;display:grid;place-items:center;padding:2rem 1.25rem}
     if (location.protocol === "file:") {
       return window.PharmaTrackFileAuth.post(data);
     }
-    var response = await fetch("../auth.php", {
+    var response = await fetch("../api/auth.php", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
@@ -404,7 +404,9 @@ main{flex:1;display:grid;place-items:center;padding:2rem 1.25rem}
         // The server-side PHP session still authenticates the user.
       }
       $("l-pass").value = "";
-      window.location.href = "home.html";
+      window.location.href = new URLSearchParams(window.location.search).get("return") === "checkout"
+        ? "home.html?cart=open"
+        : "home.html";
     } catch (err) {
       showAlert("l-err", err && err.message ? err.message : authProblemMessage());
     } finally {
