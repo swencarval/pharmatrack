@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Oct 29, 2026 at 10:02 AM
+-- Generation Time: Nov 27, 2026 at 11:55 AM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
@@ -44,7 +44,7 @@ CREATE TABLE `admins` (
 --
 
 INSERT INTO `admins` (`admin_id`, `name`, `username`, `email`, `password_hash`, `role`, `is_active`, `last_login`, `created_at`) VALUES
-(7, 'admin', 'admin', 'admin@gmail.com', '$2y$10$i8AZDIuYhHy17QV5k8NiKuhJOTN2hUMyYHtbYpLpHvIg03IbWNwla', 'super_admin', 1, '2026-10-29 14:20:33', '2026-10-29 08:47:29');
+(7, 'admin', 'admin', 'admin@gmail.com', '$2y$10$i8AZDIuYhHy17QV5k8NiKuhJOTN2hUMyYHtbYpLpHvIg03IbWNwla', 'super_admin', 1, '2026-11-27 15:20:23', '2026-10-29 08:47:29');
 
 --
 -- Indexes for dumped tables

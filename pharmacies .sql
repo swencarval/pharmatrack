@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Oct 29, 2026 at 11:25 AM
+-- Generation Time: Nov 27, 2026 at 01:38 PM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
@@ -46,9 +46,8 @@ CREATE TABLE `pharmacies` (
 --
 
 INSERT INTO `pharmacies` (`pharmacy_id`, `name`, `address`, `phone`, `email`, `username`, `password_hash`, `password_encrypted`, `status`, `last_login`, `created_at`) VALUES
-(5, 'CarePlus Pharmacy', '12 Station Road, Virar West', '9876500001', 'careplus@example.com', 'careplus', '$2y$10$jcQfxFlC5ZtjMB.1Pt21neLjjUTo556C0jcjKdU9AjYOOQuqdE0GO', 'F0t823Jk5Ub33cSWhjafo6XNPwU093Imjr3aSl0ZXu6r8VM=', 'active', '2026-10-29 15:37:52', '2026-10-29 08:47:31'),
-(6, 'HealthFirst Chemist', '4 Market Lane, Nalasopara', '9876500002', 'healthfirst@example.com', 'healthfirst', '$2y$10$00Wd2shQ74IDCUsTQMoa9uZ.dJbYUYyDjEmljqgGKfIkfRiwlJNmC', 'bNullQnH7+OXJrRE7Xyfh7wHm7w1aH+x616L6KBc6MzAhrEgYw==', 'active', NULL, '2026-10-29 08:47:31'),
-(7, 'MediHub Store', '88 Link Road, Vasai', '9876500003', 'medihub@example.com', 'medihub', '$2y$10$oex0hT7OBgWmpIKJgtzuy.Z4mQ11vi94R2SZaM72enI.n8SHcurMS', 'G2bIXpmIta5m+tuNA3TblG/JyRDELB9XsuJU2lzDUAN8fgQ=', 'inactive', NULL, '2026-10-29 08:47:31'),
+(5, 'CarePlus Pharmacy', '12 Station Road, Virar West', '9876500001', 'careplus@example.com', 'careplus', '$2y$10$jcQfxFlC5ZtjMB.1Pt21neLjjUTo556C0jcjKdU9AjYOOQuqdE0GO', 'F0t823Jk5Ub33cSWhjafo6XNPwU093Imjr3aSl0ZXu6r8VM=', 'active', '2026-11-27 12:42:49', '2026-10-29 08:47:31'),
+(6, 'HealthFirst Chemist', '4 Market Lane, Nalasopara', '9876500002', 'healthfirst@example.com', 'healthfirst', '$2y$10$00Wd2shQ74IDCUsTQMoa9uZ.dJbYUYyDjEmljqgGKfIkfRiwlJNmC', 'bNullQnH7+OXJrRE7Xyfh7wHm7w1aH+x616L6KBc6MzAhrEgYw==', 'active', '2026-11-27 12:59:24', '2026-10-29 08:47:31'),
 (13, 'zipray medi', 'hgcduc, dbdh', '8983815972', 'la519@gmail.com', 'bai', '$2y$10$FDzg.n4sjekB1VQq/Rh77.FOS1DB9Un0CHoSS5I/PW3JM66jw1zya', 'sBVBhDfCY9B7Fr0WE2U6ycavr9NK6t8tfUN1YFadzgKrJ1zQ', 'active', '2026-10-29 14:25:13', '2026-10-29 08:53:25');
 
 --
@@ -72,7 +71,7 @@ ALTER TABLE `pharmacies`
 -- AUTO_INCREMENT for table `pharmacies`
 --
 ALTER TABLE `pharmacies`
-  MODIFY `pharmacy_id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=14;
+  MODIFY `pharmacy_id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=15;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

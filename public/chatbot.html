@@ -61,7 +61,6 @@ body{margin:0;font-family:"Nunito Sans","Segoe UI",system-ui,sans-serif;line-hei
 .pt-badge.pt-ok{background:var(--c-green-100);color:var(--c-green-dark);border-color:#b8e0cc}
 .pt-badge.pt-low{background:#fff3d6;color:#7a5600;border-color:var(--c-warn-line)}
 .pt-badge.pt-out{background:#fdecea;color:#8a1c14;border-color:#f3c3be}
-.pt-badge.pt-demo{background:var(--c-warn-bg);color:var(--c-warn-ink);border-color:var(--c-warn-line)}
 .pt-note{font-size:.78rem;color:var(--c-warn-ink);background:var(--c-warn-bg);border:1px solid var(--c-warn-line);border-radius:10px;padding:.35rem .55rem;margin-top:.55rem;white-space:normal}
 .pt-links{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.55rem}
 .pt-link{font-size:.82rem;font-weight:700;color:var(--c-green-dark);border:1.5px solid var(--c-green);border-radius:999px;padding:.2rem .7rem;text-decoration:none;background:#fff}
@@ -122,7 +121,7 @@ html.pt-chat-embed .pt-chat{right:0;bottom:68px}
     </div>
     <div class="pt-chat-titles">
       <h2 id="pt-chat-title">PharmaTrack Assistant</h2>
-      <p>Demo mode &middot; sample data</p>
+      <p>Live database information</p>
     </div>
     <button class="pt-chat-iconbtn" id="pt-chat-new" type="button" aria-label="Start a new conversation" title="New chat">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
@@ -132,12 +131,12 @@ html.pt-chat-embed .pt-chat{right:0;bottom:68px}
     </button>
   </header>
 
-  <p class="pt-chat-notice">Demo assistant: answers use sample data. They are not live stock, real stores or real orders. It cannot give medical advice.</p>
+  <p class="pt-chat-notice">Medicine, pharmacy, FAQ, and signed-in account details are looked up from the PharmaTrack database. The assistant does not provide medical advice.</p>
 
   <div class="pt-chat-log" id="pt-chat-log" role="log" aria-live="polite" aria-label="Conversation" tabindex="0"></div>
 
   <div class="pt-chat-quick" role="group" aria-label="Quick actions">
-    <button class="pt-quick" type="button" data-say="Stock Checker">Stock Checker</button>
+    <button class="pt-quick" type="button" data-say="Available medicines">Available medicines</button>
     <button class="pt-quick" type="button" data-say="Category Search">Category Search</button>
     <button class="pt-quick" type="button" data-say="Pharmacy Finder">Pharmacy Finder</button>
     <button class="pt-quick" type="button" data-say="Order Assistance">Order Assistance</button>
@@ -157,174 +156,28 @@ html.pt-chat-embed .pt-chat{right:0;bottom:68px}
 (function () {
   "use strict";
 
-  /* ------------------------------------------------------------------
-     1. CONFIG
-     mode "demo" = answers come from the sample data below (works today).
-     FUTURE modes (NOT implemented): "backend" = POST to chatbot.php, which would read MySQL;
-     "ai" = the same endpoint calling an optional local model.
-     ------------------------------------------------------------------ */
-  var CONFIG = { mode: "demo", typingMs: 750 };
-
-  /* ------------------------------------------------------------------
-     2. SAMPLE DATA (fictional). Later this comes from the database:
-        DEMO_MEDICINES -> medicines + pharmacy_medicines
-        DEMO_STORES    -> pharmacies
-        DEMO_FAQS      -> a chatbot_faqs table
-     ------------------------------------------------------------------ */
-  var DEMO_MEDICINES = [
-    { id: 1, name: "Paracetamol 500 mg",       category: "Pain & Fever",   price: 25,  stock: "in_stock" },
-    { id: 2, name: "Cetirizine 10 mg",         category: "Allergy",        price: 40,  stock: "in_stock" },
-    { id: 3, name: "Vitamin C Tablets",        category: "Supplements",    price: 120, stock: "low_stock" },
-    { id: 4, name: "ORS Sachet",               category: "Hydration",      price: 20,  stock: "in_stock" },
-    { id: 5, name: "Ibuprofen 400 mg",         category: "Pain & Fever",   price: 35,  stock: "in_stock" },
-    { id: 6, name: "Antacid Chewable Tablets", category: "Digestive Care", price: 60,  stock: "out_of_stock" },
-    { id: 7, name: "Multivitamin Tablets",     category: "Supplements",    price: 180, stock: "in_stock" },
-    { id: 8, name: "Antiseptic Solution",      category: "First Aid",      price: 85,  stock: "low_stock" }
-  ];
-  var CATEGORIES = [
-    { name: "Pain & Fever",   match: /\b(pain|fever)\b/ },
-    { name: "Allergy",        match: /\ballerg\w*/ },
-    { name: "Supplements",    match: /\bsupplements?\b/ },
-    { name: "Hydration",      match: /\bhydration\b/ },
-    { name: "Digestive Care", match: /\bdigestive\b/ },
-    { name: "First Aid",      match: /\bfirst aid\b/ }
-  ];
-  var DEMO_STORES = [
-    { name: "CarePlus Pharmacy",   distance: "1.4 km" },
-    { name: "HealthFirst Chemist", distance: "1.9 km" },
-    { name: "MediHub Store",       distance: "2.4 km" }
-  ];
-  var DEMO_FAQS = [
-    { q: "How do I search for a medicine?", keywords: ["search", "find a medicine", "look up"],
-      a: "Type the medicine name into the search bar on the home page. In this prototype the results are sample data." },
-    { q: "Can I place a real order now?", keywords: ["real order", "place an order", "buy"],
-      a: "Not yet. Ordering is still being built, so the orders you see in the prototype are samples." },
-    { q: "Does a store listing mean the medicine is in stock?", keywords: ["in stock", "listing", "sure"],
-      a: "No. A listing only shows that a store exists. Please contact the store to confirm availability and price." },
-    { q: "How do I log in or create an account?", keywords: ["log in", "login", "register", "sign up", "account", "password"],
-      a: "Use the Login or Register buttons at the top of the home page. You will need your phone number and a password." },
-    { q: "Where can I see my past orders?", keywords: ["past order", "order history", "my orders"],
-      a: "After you log in, open the account menu and choose My Orders." },
-    { q: "Can this chatbot give medical advice?", keywords: ["medical advice", "doctor", "advice"],
-      a: "No. It cannot give medical advice, dosage or treatment suggestions. Please ask a pharmacist or doctor." }
-  ];
-  var LINKS = {
-    stores: { label: "Open the store finder", href: "home.html#stores" },
-    medicines: { label: "Browse medicines", href: "home.html#medicines" },
-    orders: { label: "Go to My Orders", href: "order.html#/orders" }
-  };
-  var ACTIONS = ["Stock Checker", "Category Search", "Pharmacy Finder", "Order Assistance", "FAQs"];
-  var STOCK_LABEL = {
-    in_stock:     { text: "In stock (sample)",     cls: "pt-ok" },
-    low_stock:    { text: "Low stock (sample)",    cls: "pt-low" },
-    out_of_stock: { text: "Out of stock (sample)", cls: "pt-out" }
-  };
-  var DEMO_NOTE = "Demo data only. This is not live or database-verified. Please confirm with the pharmacy.";
-
-  /* ------------------------------------------------------------------
-     3. REPLY ENGINE  (the only part that changes when a backend is added)
-     A reply is a plain object:
-       { text, cards:[{title, badge:{text,cls}, lines:[]}], links:[{label,href}], chips:[], note }
-     A future chatbot.php can return the same JSON shape and nothing in the UI needs to change.
-     ------------------------------------------------------------------ */
-  function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
-  function medicineCard(m) {
-    return { title: m.name, badge: STOCK_LABEL[m.stock],
-             lines: ["Category: " + m.category, "Sample price: \u20B9" + m.price] };
-  }
+  var ACTIONS = ["Available medicines", "Category Search", "Pharmacy Finder", "Order Assistance", "FAQs"];
   function welcome() {
-    return { text: "Hi! I'm the PharmaTrack assistant (demo). I can help you with:\n\u2022 Checking sample medicine availability\n\u2022 Finding medicines by category\n\u2022 Finding nearby stores\n\u2022 Placing and viewing orders\n\u2022 Common questions\nChoose an option below or type your question.",
+    return { text: "Hi! I'm the PharmaTrack assistant. I can help with current medicine availability and prices, pharmacy listings, FAQs, and—when you're logged in—your cart, orders, and support requests.\nChoose an option below or type your question.",
              chips: ACTIONS };
   }
-  var replies = {
-    stock: function () {
-      return { text: "Which medicine would you like to check? Type a name or pick one. Results use sample data.",
-               chips: ["Paracetamol", "Cetirizine", "Vitamin C", "ORS"] };
-    },
-    stockResult: function (list) {
-      return { text: list.length === 1 ? "Here is the sample availability for that medicine:" : "I found these sample medicines:",
-               cards: list.slice(0, 3).map(medicineCard), note: DEMO_NOTE, links: [LINKS.stores] };
-    },
-    categories: function () {
-      return { text: "Pick a category to see sample medicines in it.", chips: CATEGORIES.map(function (c) { return c.name; }) };
-    },
-    categoryResult: function (cat) {
-      var list = DEMO_MEDICINES.filter(function (m) { return m.category === cat.name; });
-      return { text: "Sample medicines in " + cat.name + ":", cards: list.map(medicineCard), note: DEMO_NOTE,
-               chips: list.map(function (m) { return m.name.split(" ")[0]; }) };
-    },
-    pharmacy: function () {
-      return { text: "Here are sample stores to show how the finder will look. They are fictional.",
-               cards: DEMO_STORES.map(function (s) {
-                 return { title: s.name, badge: { text: "Demo store", cls: "pt-demo" }, lines: ["Sample distance: " + s.distance] };
-               }),
-               note: "Real nearby results need the Google Maps setup and your permission to use your location. Listings do not confirm stock.",
-               links: [LINKS.stores] };
-    },
-    order: function () {
-      return { text: "How ordering will work:\n1. Search for a medicine.\n2. Add it to your cart.\n3. Log in and go to checkout.\n\nTo see past orders, log in, open the account menu and choose My Orders. Ordering is a prototype for now, so the orders shown are samples.",
-               links: [LINKS.medicines, LINKS.orders] };
-    },
-    faqList: function () {
-      return { text: "Here are some common questions. Tap one to see the answer.", chips: DEMO_FAQS.map(function (f) { return f.q; }) };
-    },
-    faqAnswer: function (f) { return { text: f.a, chips: ["FAQs"] }; },
-    medicalAdvice: function () {
-      return { text: "I can't give medical advice, dosage or treatment suggestions. Please ask a pharmacist or doctor. I can help you find medicines and stores.",
-               chips: ["Stock Checker", "Pharmacy Finder"] };
-    },
-    thanks: function () { return { text: "You're welcome! Ask me anything else about PharmaTrack." }; },
-    fallback: function () {
-      return { text: "I'm not sure about that yet. In this demo I can help with medicine availability, categories, stores, orders and FAQs.", chips: ACTIONS };
-    }
-  };
 
-  function demoReply(raw) {
-    var t = raw.toLowerCase().trim(), i, m;
-
-    // quick-action buttons
-    if (t === "stock checker") return replies.stock();
-    if (t === "category search") return replies.categories();
-    if (t === "pharmacy finder") return replies.pharmacy();
-    if (t === "order assistance") return replies.order();
-    if (t === "faqs" || t === "faq" || t === "help") return replies.faqList();
-
-    // an FAQ question picked from the chips
-    for (i = 0; i < DEMO_FAQS.length; i++) if (t === DEMO_FAQS[i].q.toLowerCase()) return replies.faqAnswer(DEMO_FAQS[i]);
-
-    // safety: no dosage or medical advice
-    if (/\b(dose|doses|dosage|overdose|how much|how many tablets|pregnan\w*|breastfeed\w*|side effects?|interact\w*|prescri\w*|diagnos\w*|symptoms?|child|children|baby|infant)\b/.test(t)) return replies.medicalAdvice();
-
-    if (/^(hi|hello|hey|namaste|good (morning|afternoon|evening))\b/.test(t)) return welcome();
-    if (/\b(thanks|thank you)\b/.test(t)) return replies.thanks();
-
-    // a medicine name (matched on its first word)
-    var found = DEMO_MEDICINES.filter(function (m) {
-      return new RegExp("\\b" + escapeRe(m.name.toLowerCase().split(" ")[0]) + "\\b").test(t);
+  async function getBotReply(userText) {
+    var response = await fetch("../api/chatbot.php", {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({ message: userText })
     });
-    if (found.length) return replies.stockResult(found);
-
-    // a category
-    for (i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i].match.test(t)) return replies.categoryResult(CATEGORIES[i]);
-
-    // topics
-    if (/\b(pharmac\w*|stores?|chemist|nearby|near me|shops?)\b/.test(t)) return replies.pharmacy();
-    if (/\b(orders?|track\w*|cart|checkout|history|deliver\w*)\b/.test(t)) return replies.order();
-    if (/\b(stock|availab\w*)\b/.test(t)) return replies.stock();
-    if (/\bcategor\w*/.test(t)) return replies.categories();
-    for (i = 0; i < DEMO_FAQS.length; i++) {
-      for (m = 0; m < DEMO_FAQS[i].keywords.length; m++) if (t.indexOf(DEMO_FAQS[i].keywords[m]) !== -1) return replies.faqAnswer(DEMO_FAQS[i]);
+    var result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.message || "The chatbot could not answer right now.");
     }
-    return replies.fallback();
-  }
-
-  /* The single seam for the future. Today it returns demo data; later it can call chatbot.php. */
-  function getBotReply(userText) {
-    return new Promise(function (resolve) {
-      var delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 150 : CONFIG.typingMs;
-      setTimeout(function () { resolve(demoReply(userText)); }, delay);
-      // FUTURE (not implemented): if (CONFIG.mode === "backend") { fetch the endpoint, then resolve(its JSON reply) }
-    });
+    if (!result || typeof result.text !== "string") {
+      throw new Error("The chatbot returned an invalid response.");
+    }
+    return result;
   }
 
   /* ------------------------------------------------------------------

@@ -16,6 +16,17 @@ The database connection uses the `PHARMATRACK_DB_HOST`, `PHARMATRACK_DB_NAME`,
 when configured; otherwise it connects to the local `pharmatrack` database as
 the XAMPP `root` user with an empty password.
 
+## Chatbot setup
+
+Import `chatbot_faqs.sql` into the `pharmatrack` database. The chat widget sends
+messages to `api/chatbot.php`. Factual replies and suggested medicine names are
+read from the database tables (`medicines`, `pharmacy_medicines`, `pharmacies`,
+`chatbot_faqs`, `cart`, `wishlist_items`, `orders`, `order_items`, and
+`support_tickets`); the chatbot does not use sample medicine data. Personal
+cart, wishlist, order, and support information is returned only to the
+authenticated customer who owns it. Admin credentials and other customers'
+private records are never returned by the chatbot.
+
 ## Admin setup
 
 Import `admins.sql` into the `pharmatrack` database to create the admin table

@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Oct 29, 2026 at 10:03 AM
+-- Generation Time: Nov 27, 2026 at 01:39 PM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.2.12
 
@@ -42,12 +42,12 @@ CREATE TABLE `users` (
 --
 -- Dumping data for table `users`
 --
--- Customer passwords are stored as PHP password_hash() values. The original
--- plaintext passwords cannot be recovered from these hashes.
 
 INSERT INTO `users` (`user_id`, `name`, `email`, `phone`, `address`, `password_hash`, `last_login`, `account_status`, `created_at`) VALUES
 (3, 'hdhd', 'dyswgd@gmail.com', '8983815971', 'fgmkjhdc, dbhvbd', '$2y$10$ecDrEiNhp7Gf8EhZH6drnuC32ksK68hQE7k.kMHCVXxT9A.lWKH82', '2026-10-28 21:00:03', 'active', '2026-10-28 15:28:11'),
-(4, 'bai', 'ghorphad@gmail.com', '7276053707', 'bhuiagon, behind chruch', '$2y$10$YFmyz7UQZFhsJeJc8YUW9OYiIwlqqGtef00A3o2r.w8g3dTtVGGz.', '2026-10-28 21:12:34', 'active', '2026-10-28 15:41:44');
+(4, 'bai', 'ghorphad@gmail.com', '7276053707', 'bhuiagon, behind chruch', '$2y$10$YFmyz7UQZFhsJeJc8YUW9OYiIwlqqGtef00A3o2r.w8g3dTtVGGz.', '2026-10-28 21:12:34', 'active', '2026-10-28 15:41:44'),
+(8, 'ggg', 'gg@gmail.com', '6666655555', 'xyzpppppppppppppppp', '$2y$10$mdeJPyRg7RMTxhkK7idv9u9Gia0Q/BPuqev0.sABT8D/NY9WTWYsi', '2026-10-29 15:26:11', 'active', '2026-10-29 09:50:50'),
+(9, 'rr', 'rr@gmail.com', '6666655559', 'xyzaaaaaaaaaaaa', '$2y$10$h4LdXswRwIMVOnz7qgmA7uwBT9T1V.ARIbDVu4orL/LJK32jr/7aG', '2026-11-27 14:54:39', 'active', '2026-11-27 07:08:00');
 
 --
 -- Indexes for dumped tables
@@ -69,7 +69,7 @@ ALTER TABLE `users`
 -- AUTO_INCREMENT for table `users`
 --
 ALTER TABLE `users`
-  MODIFY `user_id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
+  MODIFY `user_id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=13;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
