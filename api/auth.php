@@ -158,6 +158,7 @@ if ($password === '' || strlen($password) > 255) {
 
 try {
     require __DIR__ . '/db.php';
+    require_once __DIR__ . '/credentials.php';
 
     if ($action === 'register') {
         $name = isset($input['name']) && is_string($input['name']) ? trim($input['name']) : '';
@@ -189,23 +190,47 @@ try {
             respond(409, ['field' => $field, 'message' => $message]);
         }
 
-        $insert = $pdo->prepare(
-            'INSERT INTO users (name, email, phone, address, password_hash) VALUES (:name, :email, :phone, :address, :password_hash)'
-        );
-        $insert->execute([
-            'name' => $name,
-            'email' => $email,
-            'phone' => $phone,
-            'address' => $address !== '' ? $address : null,
-            'password_hash' => password_hash($password, PASSWORD_DEFAULT),
-        ]);
+        if (databaseHasColumn($pdo, 'users', 'password_encrypted')) {
+            $encryptedPassword = encryptCredentialPasswordIfAvailable($password);
+            $insert = $pdo->prepare(
+                'INSERT INTO users
+                    (name, email, phone, address, password_hash, password_encrypted)
+                 VALUES
+                    (:name, :email, :phone, :address, :password_hash, :password_encrypted)'
+            );
+            $insert->execute([
+                'name' => $name,
+                'email' => $email,
+                'phone' => $phone,
+                'address' => $address !== '' ? $address : null,
+                'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+                'password_encrypted' => $encryptedPassword,
+            ]);
+        } else {
+            $insert = $pdo->prepare(
+                'INSERT INTO users (name, email, phone, address, password_hash)
+                 VALUES (:name, :email, :phone, :address, :password_hash)'
+            );
+            $insert->execute([
+                'name' => $name,
+                'email' => $email,
+                'phone' => $phone,
+                'address' => $address !== '' ? $address : null,
+                'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+            ]);
+        }
 
         respond(201, ['message' => 'Account created.']);
     }
 
     if ($action === 'login') {
+        $hasEncryptedPassword = databaseHasColumn($pdo, 'users', 'password_encrypted');
+        $passwordEncryptedColumn = $hasEncryptedPassword
+            ? 'password_encrypted'
+            : 'NULL AS password_encrypted';
         $query = $pdo->prepare(
-            'SELECT user_id, name, email, phone, address, created_at, password_hash, account_status
+            'SELECT user_id, name, email, phone, address, created_at, password_hash, account_status,
+                    ' . $passwordEncryptedColumn . '
              FROM users WHERE phone = :phone LIMIT 1'
         );
         $query->execute(['phone' => $phone]);
@@ -218,8 +243,17 @@ try {
             respond(403, ['message' => 'This account is blocked. Contact PharmaTrack support for help.']);
         }
 
-        $update = $pdo->prepare('UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE user_id = :user_id');
-        $update->execute(['user_id' => $user['user_id']]);
+        $encryptedPassword = $hasEncryptedPassword && empty($user['password_encrypted'])
+            ? encryptCredentialPasswordIfAvailable($password)
+            : null;
+        $updateSql = 'UPDATE users SET last_login = CURRENT_TIMESTAMP';
+        $updateParams = ['user_id' => $user['user_id']];
+        if ($encryptedPassword !== null) {
+            $updateSql .= ', password_encrypted = :password_encrypted';
+            $updateParams['password_encrypted'] = $encryptedPassword;
+        }
+        $update = $pdo->prepare($updateSql . ' WHERE user_id = :user_id');
+        $update->execute($updateParams);
 
         session_regenerate_id(true);
         $_SESSION['user_id'] = (int)$user['user_id'];

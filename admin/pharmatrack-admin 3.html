@@ -363,6 +363,26 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
       };
     });
   }
+  async function loadUsers() {
+    var result = await adminRequest({ action: "customer-admin-list" });
+    db.customerPasswordViewAvailable = result.password_view_available === true;
+    if (!db.customerPasswordViewAvailable) {
+      toast("Enable PHP OpenSSL, run users_password_encryption.sql, and configure PHARMATRACK_CREDENTIAL_KEY to view saved passwords.");
+    }
+    db.users = (result.users || []).map(function (u) {
+      return {
+        id: Number(u.user_id),
+        name: String(u.name || ""),
+        email: String(u.email || ""),
+        phone: String(u.phone || ""),
+        joined: String(u.created_at || ""),
+        lastLogin: String(u.last_login || ""),
+        password: u.password == null ? null : String(u.password),
+        orderCount: Number(u.order_count),
+        status: u.account_status === "active" ? "Active" : "Blocked"
+      };
+    });
+  }
   async function loadMedicines() {
     var result = isAdmin()
       ? await adminRequest({ action: "medicine-list" })
@@ -682,12 +702,15 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
     var rows = db.users.filter(function (u) { return (u.name + " " + u.email + " " + u.phone).toLowerCase().indexOf(q) !== -1; });
     return '<div class="page-head"><div class="grow"><h1>Customers</h1><p class="muted">Accounts registered through the public site.</p></div></div>' +
       toolbar("users", "Search by name, email or phone") +
-      '<div class="table-wrap"><table><thead><tr><th>Name</th><th>Contact</th><th>Joined</th><th>Orders</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' +
+      '<div class="table-wrap"><table><thead><tr><th>Name</th><th>Contact</th><th>Joined</th><th>Last login</th><th>Password</th><th>Orders</th><th>Status</th><th><span class="sr">Actions</span></th></tr></thead><tbody>' +
       (rows.length ? rows.map(function (u) {
-        var n = db.orders.filter(function (o) { return o.userId === u.id; }).length;
-        return '<tr><td><b>' + esc(u.name) + '</b></td><td>' + esc(u.email) + '<br><span class="hint">' + esc(u.phone) + '</span></td><td>' + esc(u.joined) + '</td><td>' + n + '</td><td>' + statusPill(u.status) + '</td>' +
+        var password = u.password
+          ? esc(u.password)
+          : '<span class="hint">' + (db.customerPasswordViewAvailable ? "Available after next sign-in" : "Configure password viewing") + '</span>';
+        return '<tr><td><b>' + esc(u.name) + '</b></td><td>' + esc(u.email) + '<br><span class="hint">' + esc(u.phone) + '</span></td><td>' + esc(u.joined) + '</td>' +
+          '<td>' + (u.lastLogin ? esc(u.lastLogin) : '<span class="hint">Never</span>') + '</td><td>' + password + '</td><td>' + u.orderCount + '</td><td>' + statusPill(u.status) + '</td>' +
           '<td class="actions"><button class="btn btn-sm ' + (u.status === "Active" ? "btn-danger" : "") + '" data-act="toggle-user" data-id="' + u.id + '">' + (u.status === "Active" ? "Block" : "Unblock") + '</button></td></tr>';
-      }).join("") : '<tr><td colspan="6" class="empty">No customers match your search.</td></tr>') + '</tbody></table></div>';
+      }).join("") : '<tr><td colspan="8" class="empty">No customers match your search.</td></tr>') + '</tbody></table></div>';
   }
 
   function viewContent() {
@@ -940,8 +963,19 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
       });
     } else if (act === "toggle-user") {
       if (!isAdmin()) return;
-      var u = byId(db.users, id); u.status = u.status === "Active" ? "Blocked" : "Active";
-      save(); render(); toast(u.name + " is now " + u.status.toLowerCase() + ".");
+      var u = byId(db.users, id);
+      if (!u) return;
+      adminRequest({
+        action: "customer-status-update",
+        user_id: id,
+        status: u.status === "Active" ? "blocked" : "active"
+      }).then(async function () {
+        await loadUsers();
+        render();
+        toast(u.name + " is now " + (u.status === "Active" ? "blocked" : "active") + ".");
+      }).catch(function (error) {
+        toast(error.message || "Could not update the customer status.");
+      });
     } else if (act === "support-reply") {
       if (!isAdmin()) return;
       var ticket = byId(db.support, id);
@@ -1015,6 +1049,7 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
       if (result.user.role === "admin" || result.user.role === "super_admin") {
         await loadPharmacies();
         session = { role: "admin", name: result.user.name };
+        await loadUsers();
         await loadMedicines();
         await loadOrders();
         await loadSupport();
@@ -1076,6 +1111,7 @@ dialog::backdrop{background:rgba(18,54,42,.55)}
       if (result.user.role === "admin" || result.user.role === "super_admin") {
         await loadPharmacies();
         session = { role: "admin", name: result.user.name };
+        await loadUsers();
         await loadMedicines();
         await loadOrders();
         await loadSupport();

@@ -14,98 +14,13 @@ session_set_cookie_params([
 ]);
 session_start();
 
+require_once __DIR__ . '/../api/credentials.php';
+
 function respond(int $status, array $payload): void
 {
     http_response_code($status);
     echo json_encode($payload);
     exit;
-}
-
-class PharmaTrackCredentialException extends RuntimeException
-{
-}
-
-function pharmacyCredentialKey(): string
-{
-    $configuredKey = getenv('PHARMATRACK_CREDENTIAL_KEY');
-    if ($configuredKey === false || $configuredKey === '') {
-        $keyPath = getenv('PHARMATRACK_CREDENTIAL_KEY_FILE');
-        if ($keyPath === false || $keyPath === '') {
-            $keyPath = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR . 'pharmatrack-credential.key';
-        }
-        $configuredKey = is_readable($keyPath) ? trim((string)file_get_contents($keyPath)) : '';
-    }
-    if ($configuredKey === false || !preg_match('/^[a-f0-9]{64}$/i', $configuredKey)) {
-        throw new PharmaTrackCredentialException(
-            'Password viewing is not configured. Set PHARMATRACK_CREDENTIAL_KEY or provide a secure credential key file.'
-        );
-    }
-    if (!function_exists('openssl_encrypt') || !function_exists('openssl_decrypt')) {
-        throw new PharmaTrackCredentialException('Password viewing requires the PHP OpenSSL extension.');
-    }
-
-    $key = hex2bin($configuredKey);
-    if ($key === false) {
-        throw new PharmaTrackCredentialException('The pharmacy password encryption key is invalid.');
-    }
-    return $key;
-}
-
-function pharmacyCredentialKeyAvailable(): bool
-{
-    try {
-        pharmacyCredentialKey();
-        return true;
-    } catch (PharmaTrackCredentialException $exception) {
-        return false;
-    }
-}
-
-function encryptPharmacyPassword(string $password): string
-{
-    $iv = random_bytes(12);
-    $tag = '';
-    $ciphertext = openssl_encrypt(
-        $password,
-        'aes-256-gcm',
-        pharmacyCredentialKey(),
-        OPENSSL_RAW_DATA,
-        $iv,
-        $tag
-    );
-    if ($ciphertext === false) {
-        throw new PharmaTrackCredentialException('The pharmacy password could not be encrypted.');
-    }
-    return base64_encode($iv . $tag . $ciphertext);
-}
-
-function encryptPharmacyPasswordIfAvailable(string $password): ?string
-{
-    return pharmacyCredentialKeyAvailable() ? encryptPharmacyPassword($password) : null;
-}
-
-function decryptPharmacyPassword(?string $encryptedPassword): ?string
-{
-    if ($encryptedPassword === null || $encryptedPassword === '') {
-        return null;
-    }
-    $payload = base64_decode($encryptedPassword, true);
-    if ($payload === false || strlen($payload) < 29) {
-        throw new PharmaTrackCredentialException('A stored pharmacy password is invalid; reset that password.');
-    }
-
-    $password = openssl_decrypt(
-        substr($payload, 28),
-        'aes-256-gcm',
-        pharmacyCredentialKey(),
-        OPENSSL_RAW_DATA,
-        substr($payload, 0, 12),
-        substr($payload, 12, 16)
-    );
-    if ($password === false) {
-        throw new PharmaTrackCredentialException('A stored pharmacy password cannot be decrypted; check the encryption key.');
-    }
-    return $password;
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -454,7 +369,7 @@ if (in_array($action, ['pharmacy-admin-list', 'pharmacy-admin-save', 'pharmacy-a
         }
 
         if ($action === 'pharmacy-admin-list') {
-            $passwordViewingAvailable = pharmacyCredentialKeyAvailable();
+            $passwordViewingAvailable = credentialKeyAvailable();
             $hasInventoryTable = (int)$pdo->query(
                 'SELECT COUNT(*) FROM information_schema.tables
                  WHERE table_schema = DATABASE() AND table_name = \'pharmacy_medicines\''
@@ -473,7 +388,7 @@ if (in_array($action, ['pharmacy-admin-list', 'pharmacy-admin-save', 'pharmacy-a
             $pharmacies = $query->fetchAll();
             foreach ($pharmacies as &$pharmacy) {
                 $pharmacy['password'] = $passwordViewingAvailable
-                    ? decryptPharmacyPassword($pharmacy['password_encrypted'])
+                    ? decryptCredentialPassword($pharmacy['password_encrypted'])
                     : null;
                 unset($pharmacy['password_encrypted']);
             }
@@ -570,7 +485,7 @@ if (in_array($action, ['pharmacy-admin-list', 'pharmacy-admin-save', 'pharmacy-a
             if ($password !== '') {
                 $updateSql .= ', password_hash = :password_hash, password_encrypted = :password_encrypted';
                 $params['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
-                $params['password_encrypted'] = encryptPharmacyPasswordIfAvailable($password);
+                $params['password_encrypted'] = encryptCredentialPasswordIfAvailable($password);
             }
             $updateSql .= ' WHERE pharmacy_id = :pharmacy_id';
             $update = $pdo->prepare($updateSql);
@@ -603,7 +518,7 @@ if (in_array($action, ['pharmacy-admin-list', 'pharmacy-admin-save', 'pharmacy-a
             'email' => $email,
             'username' => $username,
             'password_hash' => password_hash($password, PASSWORD_DEFAULT),
-            'password_encrypted' => encryptPharmacyPasswordIfAvailable($password),
+            'password_encrypted' => encryptCredentialPasswordIfAvailable($password),
             'status' => $status,
         ]);
         respond(201, ['message' => 'Pharmacy added.']);
@@ -629,6 +544,77 @@ if (in_array($action, ['pharmacy-admin-list', 'pharmacy-admin-save', 'pharmacy-a
         }
         error_log('PharmaTrack pharmacy admin error: ' . $exception->getMessage());
         respond(500, ['message' => 'The pharmacy service is unavailable. Please try again later.']);
+    }
+}
+
+if (in_array($action, ['customer-admin-list', 'customer-status-update'], true)) {
+    if (!isset($_SESSION['admin_id'])) {
+        respond(403, ['message' => 'Admin sign-in is required.']);
+    }
+
+    try {
+        require __DIR__ . '/../api/db.php';
+        $adminQuery = $pdo->prepare(
+            'SELECT admin_id FROM admins WHERE admin_id = :admin_id AND is_active = 1 LIMIT 1'
+        );
+        $adminQuery->execute(['admin_id' => $_SESSION['admin_id']]);
+        if (!$adminQuery->fetch()) {
+            unset($_SESSION['admin_id'], $_SESSION['admin_name'], $_SESSION['admin_role']);
+            respond(403, ['message' => 'Admin sign-in is required.']);
+        }
+
+        if ($action === 'customer-admin-list') {
+            $hasEncryptedPassword = databaseHasColumn($pdo, 'users', 'password_encrypted');
+            $passwordViewingAvailable = $hasEncryptedPassword && credentialKeyAvailable();
+            $passwordColumn = $hasEncryptedPassword ? 'u.password_encrypted' : 'NULL AS password_encrypted';
+            $query = $pdo->query(
+                'SELECT u.user_id, u.name, u.email, u.phone, DATE(u.created_at) AS created_at, u.last_login,
+                        u.account_status, ' . $passwordColumn . ',
+                        (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.user_id) AS order_count
+                 FROM users u
+                 ORDER BY u.created_at DESC, u.user_id DESC'
+            );
+            $users = $query->fetchAll();
+            foreach ($users as &$user) {
+                $user['password'] = $passwordViewingAvailable
+                    ? decryptCredentialPassword($user['password_encrypted'])
+                    : null;
+                unset($user['password_encrypted']);
+            }
+            unset($user);
+            respond(200, [
+                'users' => $users,
+                'password_view_available' => $passwordViewingAvailable,
+            ]);
+        }
+
+        $userId = filter_var($input['user_id'] ?? null, FILTER_VALIDATE_INT);
+        $status = isset($input['status']) && is_string($input['status']) ? $input['status'] : '';
+        if (!$userId || !in_array($status, ['active', 'blocked'], true)) {
+            respond(422, ['message' => 'Choose a valid customer and status.']);
+        }
+        $update = $pdo->prepare(
+            'UPDATE users SET account_status = :status
+             WHERE user_id = :user_id AND account_status <> :current_status'
+        );
+        $update->execute(['status' => $status, 'user_id' => $userId, 'current_status' => $status]);
+        if ($update->rowCount() !== 1) {
+            $existing = $pdo->prepare('SELECT user_id FROM users WHERE user_id = :user_id');
+            $existing->execute(['user_id' => $userId]);
+            if (!$existing->fetch()) {
+                respond(404, ['message' => 'Customer not found.']);
+            }
+        }
+        respond(200, ['message' => 'Customer status updated.']);
+    } catch (PDOException $exception) {
+        error_log('PharmaTrack customer admin database error: ' . $exception->getMessage());
+        respond(500, ['message' => 'The customer service is unavailable. Please try again later.']);
+    } catch (PharmaTrackCredentialException $exception) {
+        error_log('PharmaTrack customer credential error: ' . $exception->getMessage());
+        respond(503, ['message' => $exception->getMessage()]);
+    } catch (Throwable $exception) {
+        error_log('PharmaTrack customer admin error: ' . $exception->getMessage());
+        respond(500, ['message' => 'The customer service is unavailable. Please try again later.']);
     }
 }
 
@@ -687,7 +673,7 @@ if ($action === 'pharmacy-register') {
             'email' => $email,
             'username' => $username,
             'password_hash' => password_hash($password, PASSWORD_DEFAULT),
-            'password_encrypted' => encryptPharmacyPassword($password),
+            'password_encrypted' => encryptCredentialPassword($password),
         ]);
         respond(201, ['message' => 'Pharmacy application submitted for review.']);
     } catch (PDOException $exception) {

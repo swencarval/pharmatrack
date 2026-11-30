@@ -30,7 +30,13 @@ private records are never returned by the chatbot.
 ## Admin setup
 
 Import `admins.sql` into the `pharmatrack` database to create the admin table
-and its initial account. The admin dashboard remains available if pharmacy
-password viewing is not configured; viewing saved pharmacy passwords requires
-a 64-character hexadecimal `PHARMATRACK_CREDENTIAL_KEY` shared with the
-instance that encrypted them.
+and its initial account. The dashboard remains available when password viewing
+is not configured. Viewing saved passwords requires PHP OpenSSL and a
+64-character hexadecimal `PHARMATRACK_CREDENTIAL_KEY` shared with the
+instance that encrypted them. Customer passwords are still hashed for
+authentication and are additionally encrypted for future registrations when
+the key is configured. To enable this for an existing database, run
+`users_password_encryption.sql` once; passwords already stored only as hashes
+cannot be decoded, but are captured into encrypted storage after each
+customer's next successful sign-in. Fresh imports of `users .sql` include the
+new column.
