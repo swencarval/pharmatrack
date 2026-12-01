@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PharmaTrack Assistant</title>
+<meta name="theme-color" content="#1f8a5b">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./pwa-icons/icon-192.png">
+<link rel="apple-touch-icon" href="./pwa-icons/icon-192.png">
 <script>
 var isChatEmbed = new URLSearchParams(window.location.search).get("embed") === "1";
 if (isChatEmbed) document.documentElement.classList.add("pt-chat-embed");
@@ -337,5 +341,6 @@ html.pt-chat-embed .pt-chat{right:0;bottom:68px}
   });
 })();
 </script>
+<script src="./register-sw.js"></script>
 </body>
 </html>
