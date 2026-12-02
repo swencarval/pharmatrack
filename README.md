@@ -1,15 +1,22 @@
 # PharmaTrack
 
-## Order setup
+## Database setup
 
-Import the customer, medicine, pharmacy, and pharmacy-inventory schemas before
-importing `orders.sql`. The order tables use InnoDB so inventory deduction and
-order header/item creation commit together.
+Create a MySQL/MariaDB database named `pharmatrack`, select it in phpMyAdmin,
+and import [`pharmatrack (1).sql`](./pharmatrack%20(1).sql). This is the
+complete schema and sample-data dump; it creates the tables used by customer
+accounts, medicines, pharmacies, inventory, carts, orders, support, the
+chatbot, and the admin dashboard. Import it once into a new/empty database.
+Do not import it over a database containing data you need to keep.
 
 Start Apache and MySQL in XAMPP, then open the site through
 `http://localhost/pharmatrack/`. Customers place orders from the cart;
 their orders are stored in `orders` and `order_items`, and appear in the admin
 Orders view. Admins and pharmacists can update the order status there.
+
+For an existing database that does not yet have the encrypted-password
+column, back up the database and run `users_password_encryption.sql` once.
+The full dump already includes this column.
 
 The database connection uses the `PHARMATRACK_DB_HOST`, `PHARMATRACK_DB_NAME`,
 `PHARMATRACK_DB_USER`, and `PHARMATRACK_DB_PASSWORD` environment variables
@@ -18,9 +25,10 @@ the XAMPP `root` user with an empty password.
 
 ## Chatbot setup
 
-Import `chatbot_faqs.sql` into the `pharmatrack` database. The chat widget sends
-messages to `api/chatbot.php`. Factual replies and suggested medicine names are
-read from the database tables (`medicines`, `pharmacy_medicines`, `pharmacies`,
+The database dump includes the `chatbot_faqs` table and initial FAQ records, so
+no separate chatbot SQL import is needed. The chat widget sends messages to
+`api/chatbot.php`. Factual replies and suggested medicine names are read from
+the database tables (`medicines`, `pharmacy_medicines`, `pharmacies`,
 `chatbot_faqs`, `cart`, `wishlist_items`, `orders`, `order_items`, and
 `support_tickets`); the chatbot does not use sample medicine data. Personal
 cart, wishlist, order, and support information is returned only to the
@@ -29,14 +37,13 @@ private records are never returned by the chatbot.
 
 ## Admin setup
 
-Import `admins.sql` into the `pharmatrack` database to create the admin table
-and its initial account. The dashboard remains available when password viewing
-is not configured. Viewing saved passwords requires PHP OpenSSL and a
-64-character hexadecimal `PHARMATRACK_CREDENTIAL_KEY` shared with the
-instance that encrypted them. Customer passwords are still hashed for
-authentication and are additionally encrypted for future registrations when
-the key is configured. To enable this for an existing database, run
-`users_password_encryption.sql` once; passwords already stored only as hashes
-cannot be decoded, but are captured into encrypted storage after each
-customer's next successful sign-in. Fresh imports of `users .sql` include the
-new column.
+The database dump includes the `admins` table and its initial account; no
+separate admin SQL import is needed. The dashboard remains available when
+password viewing is not configured. Viewing saved passwords requires PHP
+OpenSSL and a 64-character hexadecimal `PHARMATRACK_CREDENTIAL_KEY` shared
+with the instance that encrypted them. Keep this key outside the web root and
+back it up securely; without the original key, encrypted passwords cannot be
+recovered. Customer passwords are still hashed for authentication and are
+additionally encrypted for future registrations when the key is configured.
+Passwords already stored only as hashes cannot be decoded, but are captured
+into encrypted storage after each customer's next successful sign-in.

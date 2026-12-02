@@ -287,7 +287,7 @@ if (in_array($action, ['medicine-list', 'pharmacy-inventory', 'medicine-save', '
             $pdo->rollBack();
         }
         error_log('PharmaTrack medicine inventory database error: ' . $exception->getMessage());
-        respond(500, ['message' => 'Medicine inventory is unavailable. Import medicines.sql and pharmacy_medicines.sql, then try again.']);
+        respond(500, ['message' => 'Medicine inventory is unavailable. Check that the PharmaTrack database was imported from pharmatrack (1).sql, then try again.']);
     } catch (Throwable $exception) {
         if (isset($pdo) && $pdo->inTransaction()) {
             $pdo->rollBack();
@@ -930,7 +930,7 @@ if ($action === 'support-list' || $action === 'support-update') {
         respond(200, ['message' => 'Support ticket updated.']);
     } catch (PDOException $exception) {
         error_log('PharmaTrack support admin database error: ' . $exception->getMessage());
-        respond(500, ['message' => 'Customer support is unavailable. Import support_tickets.sql, then try again.']);
+        respond(500, ['message' => 'Customer support is unavailable. Check that the PharmaTrack database was imported from pharmatrack (1).sql, then try again.']);
     } catch (Throwable $exception) {
         error_log('PharmaTrack support admin error: ' . $exception->getMessage());
         respond(500, ['message' => 'Customer support is unavailable. Please try again later.']);
