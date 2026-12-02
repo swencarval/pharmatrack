@@ -585,6 +585,21 @@ a{color:inherit;text-decoration:none}
     }
   }
 
+  async function readApiJson(response) {
+    var text;
+    try {
+      text = await response.text();
+    } catch (error) {
+      throw new Error("The server did not return a readable response.");
+    }
+    if (!text) return {};
+    try {
+      return JSON.parse(text);
+    } catch (error) {
+      throw new Error("The server returned an invalid response.");
+    }
+  }
+
   async function cartApi(method, data) {
     var options = {
       method: method,
@@ -595,8 +610,8 @@ a{color:inherit;text-decoration:none}
       options.headers["Content-Type"] = "application/json";
       options.body = JSON.stringify(data || {});
     }
-    var response = await fetch("../api/cart.php", options);
-    var result = await response.json();
+    var response = await fetch("./api/cart.php", options);
+    var result = await readApiJson(response);
     if (!response.ok) {
       var error = new Error(result.message || "The cart could not be updated.");
       error.status = response.status;
@@ -623,6 +638,10 @@ a{color:inherit;text-decoration:none}
       }
     }
   }
+
+  window.addEventListener("pharmatrack:auth-state", function (event) {
+    if (event.detail && event.detail.authenticated) loadDatabaseCart();
+  });
 
   function refreshCartBadge(cart) {
     if (!cart) return false;
@@ -1015,7 +1034,7 @@ a{color:inherit;text-decoration:none}
     }
     els.placeOrder.disabled = true;
     try {
-      var response = await fetch("../api/orders.php", {
+      var response = await fetch("./api/orders.php", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },
@@ -1032,7 +1051,7 @@ a{color:inherit;text-decoration:none}
           })
         })
       });
-      var result = await response.json();
+      var result = await readApiJson(response);
       if (!response.ok) {
         if (response.status === 401) {
           showToast("Please sign in before placing your order.");
@@ -1153,7 +1172,7 @@ a{color:inherit;text-decoration:none}
         headers: { "Accept": "application/json" },
         cache: "no-store"
       });
-      var result = await response.json();
+      var result = await readApiJson(response);
       if (!response.ok) throw new Error(result.message || "The medicine catalogue could not be loaded.");
       if (!result || !Array.isArray(result.medicines)) {
         throw new Error("The medicine catalogue response is invalid.");
@@ -1194,7 +1213,6 @@ a{color:inherit;text-decoration:none}
     catalogueReady = true;
     update();
     refreshCartBadge(readCart());
-    await loadDatabaseCart();
   }
 
   window.addEventListener("online", function () {
@@ -1252,6 +1270,20 @@ a{color:inherit;text-decoration:none}
     if (cls) n.className = cls;
     if (text != null) n.textContent = text;
     return n;
+  }
+  async function readApiJson(response) {
+    var text;
+    try {
+      text = await response.text();
+    } catch (error) {
+      throw new Error("The server did not return a readable response.");
+    }
+    if (!text) return {};
+    try {
+      return JSON.parse(text);
+    } catch (error) {
+      throw new Error("The server returned an invalid response.");
+    }
   }
   function kmBetween(a, b) {
     var r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
@@ -1816,7 +1848,7 @@ a{color:inherit;text-decoration:none}
         headers: { "Accept": "application/json" },
         cache: "no-store"
       });
-      var result = await response.json();
+      var result = await readApiJson(response);
       if (!response.ok) throw new Error(result.message || "The pharmacy directory could not be loaded.");
       if (!result || !Array.isArray(result.pharmacies)) throw new Error("The pharmacy directory response is invalid.");
       S.demoPartnerMode = result.pharmacies.length > 0;
@@ -1896,7 +1928,7 @@ a{color:inherit;text-decoration:none}
   loadMaps();
 })();
 </script>
-<script src="../file-auth.js"></script>
+<script src="./file-auth.js"></script>
 <script>
 /* ===== Customer authentication and wishlist ===== */
 (function () {
@@ -1937,12 +1969,12 @@ a{color:inherit;text-decoration:none}
   }
   async function refreshWishlist() {
     if (!currentUser || location.protocol === "file:") return;
-    var response = await fetch("../api/wishlist.php", {
+    var response = await fetch("./api/wishlist.php", {
       method: "GET",
       credentials: "same-origin",
       headers: { "Accept": "application/json" }
     });
-    var result = await response.json();
+    var result = await readApiJson(response);
     if (!response.ok) throw new Error(result.message || "Could not load your wishlist.");
     wishlistIds = result.medicines.map(function (medicine) { return Number(medicine.id); });
   }
@@ -1955,13 +1987,13 @@ a{color:inherit;text-decoration:none}
     }
   }
   async function saveWishlistMedicine(method, medicineId) {
-    var response = await fetch("../api/wishlist.php", {
+    var response = await fetch("./api/wishlist.php", {
       method: method,
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify({ medicine_id: medicineId })
     });
-    var result = await response.json();
+    var result = await readApiJson(response);
     if (!response.ok) throw new Error(result.message || "Could not update your wishlist.");
   }
   function syncPresentationSession(user) {
@@ -1978,6 +2010,12 @@ a{color:inherit;text-decoration:none}
     } catch (e) {}
   }
 
+  function notifyAuthState() {
+    window.dispatchEvent(new CustomEvent("pharmatrack:auth-state", {
+      detail: { authenticated: !!currentUser }
+    }));
+  }
+
   function authProblemMessage() {
     return "Could not reach the server. Check your connection and try again.";
   }
@@ -1985,13 +2023,13 @@ a{color:inherit;text-decoration:none}
     if (location.protocol === "file:") {
       return window.PharmaTrackFileAuth.post(data);
     }
-    var response = await fetch("../api/auth.php", {
+    var response = await fetch("./api/auth.php", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify(data)
     });
-    var result = await response.json();
+    var result = await readApiJson(response);
     return { ok: response.ok, data: result };
   }
   function showResultError(result) {
@@ -2077,7 +2115,7 @@ a{color:inherit;text-decoration:none}
     finish("Welcome back, " + currentUser.name + ".");
   }
   function finish(message) {
-    el.form.reset(); el.dlg.close(); render(); toast(message);
+    el.form.reset(); el.dlg.close(); render(); notifyAuthState(); toast(message);
   }
   el.form.addEventListener("submit", async function (e) {
     e.preventDefault();
@@ -2149,7 +2187,7 @@ a{color:inherit;text-decoration:none}
     currentUser = null;
     wishlistIds = [];
     syncPresentationSession(null);
-    render(); toast("You have been logged out.");
+    render(); notifyAuthState(); toast("You have been logged out.");
   }
   el.logout.addEventListener("click", function () { closeMenu(false); logout(); });
 
@@ -2203,6 +2241,7 @@ a{color:inherit;text-decoration:none}
       if (currentUser) await loadWishlistOrNotify();
       if (q.get("logout") === "1" && currentUser) await logout();
       else render();
+      notifyAuthState();
       if (q.get("login") === "1" && !getUser()) openDialog("login", "Please log in to continue.");
       if (q.has("logout") || q.has("login")) {
         history.replaceState(null, "", window.location.pathname + window.location.hash);

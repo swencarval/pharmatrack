@@ -589,7 +589,7 @@ window.PT_SAMPLE = {
   }
 
   async function cancelOrder(o) {
-    var response = await fetch("../api/orders.php", {
+    var response = await fetch("./api/orders.php", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
@@ -634,7 +634,7 @@ window.PT_SAMPLE = {
     });
   }
   async function loadCustomerOrders(orderNumber) {
-    var url = "../api/orders.php";
+    var url = "./api/orders.php";
     if (orderNumber) url += "?order_number=" + encodeURIComponent(orderNumber);
     var response = await fetch(url, {
       credentials: "same-origin",
@@ -687,7 +687,7 @@ window.PT_SAMPLE = {
 
   async function restoreCustomerSession() {
     try {
-      var response = await fetch("../api/auth.php", {
+      var response = await fetch("./api/auth.php", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },
@@ -708,7 +708,7 @@ window.PT_SAMPLE = {
     var status = $("support-list-status"), list = $("support-ticket-list");
     status.textContent = "Loading your support queries...";
     list.textContent = "";
-    fetch("../api/auth.php", {
+    fetch("./api/auth.php", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
@@ -768,7 +768,7 @@ window.PT_SAMPLE = {
   }
   async function logout() {
     try {
-      var response = await fetch("../api/auth.php", {
+      var response = await fetch("./api/auth.php", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },
@@ -846,7 +846,7 @@ window.PT_SAMPLE = {
     err.textContent = problem; err.classList.toggle("hidden", !problem);
     if (problem) return;
     try {
-      var response = await fetch("../api/auth.php", {
+      var response = await fetch("./api/auth.php", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },

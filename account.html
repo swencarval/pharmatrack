@@ -170,7 +170,7 @@ footer p{margin:.2rem 0}
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="../file-auth.js"></script>
+<script src="./file-auth.js"></script>
 <script>
 (async function () {
   "use strict";
@@ -192,7 +192,7 @@ footer p{margin:.2rem 0}
     if (location.protocol === "file:") {
       authResult = await window.PharmaTrackFileAuth.post({ action: "session" });
     } else {
-      var response = await fetch("../api/auth.php", {
+      var response = await fetch("./api/auth.php", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },
@@ -224,7 +224,7 @@ footer p{margin:.2rem 0}
   }
   var wishCount = 0;
   try {
-    var wishlistResponse = await fetch("../api/wishlist.php", {
+    var wishlistResponse = await fetch("./api/wishlist.php", {
       method: "GET",
       credentials: "same-origin",
       headers: { "Accept": "application/json" }

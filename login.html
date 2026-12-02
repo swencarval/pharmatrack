@@ -174,7 +174,7 @@ main{flex:1;display:grid;place-items:center;padding:2rem 1.25rem}
   </section>
 </main>
 
-<script src="../file-auth.js"></script>
+<script src="./file-auth.js"></script>
 <script>
 (function () {
   "use strict";
@@ -325,14 +325,23 @@ main{flex:1;display:grid;place-items:center;padding:2rem 1.25rem}
     if (location.protocol === "file:") {
       return window.PharmaTrackFileAuth.post(data);
     }
-    var response = await fetch("../api/auth.php", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify(data)
-    });
-    var result = await response.json();
-    return { ok: response.ok, data: result };
+    try {
+      var response = await fetch("./api/auth.php", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify(data)
+      });
+      var text = await response.text();
+      var result = text ? JSON.parse(text) : {};
+      return { ok: response.ok, data: result };
+    } catch (error) {
+      var authError = new Error(error instanceof SyntaxError
+        ? "The server returned an invalid response."
+        : authProblemMessage());
+      authError.cause = error;
+      throw authError;
+    }
   }
 
   /* ---------- Create account ---------- */

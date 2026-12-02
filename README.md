@@ -7,7 +7,7 @@ importing `orders.sql`. The order tables use InnoDB so inventory deduction and
 order header/item creation commit together.
 
 Start Apache and MySQL in XAMPP, then open the site through
-`http://localhost/pharmatrack/public/`. Customers place orders from the cart;
+`http://localhost/pharmatrack/`. Customers place orders from the cart;
 their orders are stored in `orders` and `order_items`, and appear in the admin
 Orders view. Admins and pharmacists can update the order status there.
 

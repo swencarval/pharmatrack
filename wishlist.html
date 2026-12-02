@@ -219,7 +219,7 @@ footer p{margin:.2rem 0}
     return data;
   }
   function authRequest(data) {
-    return request("../api/auth.php", {
+    return request("./api/auth.php", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
@@ -232,7 +232,7 @@ footer p{margin:.2rem 0}
       options.headers["Content-Type"] = "application/json";
       options.body = JSON.stringify({ medicine_id: medicineId });
     }
-    return request("../api/wishlist.php", options);
+    return request("./api/wishlist.php", options);
   }
 
   function readCart() {

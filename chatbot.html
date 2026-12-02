@@ -167,7 +167,7 @@ html.pt-chat-embed .pt-chat{right:0;bottom:68px}
   }
 
   async function getBotReply(userText) {
-    var response = await fetch("../api/chatbot.php", {
+    var response = await fetch("./api/chatbot.php", {
       method: "POST",
       credentials: "same-origin",
       cache: "no-store",
